@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily check-in</title>
+<meta name="theme-color" content="#1b2440">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Check-in">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f8,#0d1220);--card:light-dark(#fff,#161d30);--ink:light-dark(#141a2b,#eef1f7);--mute:light-dark(#5c6478,#9aa3b8);
+--line:light-dark(#e2e5ec,#273049);--band:#1b2440;--bandInk:#f2f4fa;--acc:#ff6b4a;--calm:#3aa6d9;--good:#2fae7a;--bad:#d9534f;
+--lo:#2fae7a;--mid:#e9a23b;--hi:#d9534f;--qT:#f08a5d;--qD:#7d8bb5;--qC:#5cbf9a;--qE:#f2c14e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:84px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:var(--bandInk);padding:20px 16px 56px}
+.wrap{max-width:640px;margin:0 auto}
+header h1{font-size:34px;line-height:1.05;margin:4px 0 6px;font-weight:800;letter-spacing:-.5px}
+header p{margin:0;color:#b9c1d6;font-size:15px}
+.datenav{display:flex;align-items:center;gap:8px;margin-top:14px}
+.datenav button{background:#2a355a;border:0;color:#fff;width:44px;height:44px;border-radius:12px;font-size:20px;flex:none}
+.datenav button:disabled{opacity:.35;cursor:default}
+.datenav span{font-weight:600}
+.datenav .soft{background:var(--bg);color:var(--ink)}
+main{padding:0 16px;margin-top:-40px}
+.card{background:var(--card);border-radius:18px;padding:18px 16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(10,20,40,.06),0 6px 20px rgba(10,20,40,.06)}
+h2{font-size:17px;margin:0 0 10px;font-weight:700}
+h2 small{font-weight:500;color:var(--mute);font-size:14px;margin-left:6px}
+.hint{font-size:13.5px;color:var(--mute);margin:-4px 0 12px}
+.gridwrap{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px;max-width:380px;margin:0 auto}
+.ax{font-size:12.5px;color:var(--mute);font-weight:700;text-align:center}
+.ax.y{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;justify-content:space-between;grid-row:2}
+.ax.x{grid-column:2;display:flex;justify-content:space-between}
+.ax.top{grid-column:2}
+.mgrid{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;aspect-ratio:1}
+.mgrid button{border:0;border-radius:10px;min-height:44px;position:relative}
+.mgrid button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px;z-index:1}
+.mgrid button[aria-pressed=true]::after{content:"";position:absolute;inset:35%;border-radius:50%;background:var(--ink)}
+.qname{text-align:center;font-weight:800;font-size:15px;min-height:24px;margin-top:10px}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:center}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:0 14px;min-height:40px;font-size:14.5px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip.add{border-style:dashed;color:var(--mute)}
+.sval{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.sval b{font-size:34px;font-weight:800;line-height:1}
+.sval span{color:var(--mute);font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
+input[type=range].unset{accent-color:var(--line);opacity:.8}
+.sl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+textarea{width:100%;border:1.5px solid var(--line);background:transparent;border-radius:12px;padding:10px 12px;font-size:16px;resize:vertical;min-height:60px}
+.newtag{display:none;gap:8px;margin-top:10px}.newtag.on{display:flex}
+.newtag input,.txt{flex:1;border:1.5px solid var(--line);background:transparent;border-radius:10px;padding:0 12px;min-height:44px;font-size:16px;width:100%}
+.btn{border:0;background:var(--ink);color:var(--card);border-radius:10px;padding:0 16px;min-height:44px;font-weight:700}
+.link{background:none;border:0;color:var(--acc);font-weight:700;padding:8px 0;min-height:44px}
+.save{width:100%;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:17px;border-radius:14px;min-height:54px;margin-top:4px}
+.save.done{background:var(--good);color:#fff}
+.save:disabled{background:var(--line);color:var(--mute);cursor:default}
+.status{text-align:center;font-size:14px;color:var(--mute);min-height:22px;margin:10px 0 0}
+.banner{background:#fff3e6;color:#6a3b0c;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px;display:none}
+.banner.on{display:block}
+.seg{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));background:var(--card);border-radius:12px;padding:4px;margin-bottom:12px}
+.card .seg{background:var(--bg)}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:40px;font-weight:700;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.card .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{flex:1;max-width:200px;text-align:center;padding:10px 0 12px;text-decoration:none;color:var(--mute);font-weight:700;font-size:14px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav a svg{width:22px;height:22px}
+nav a[aria-current=page]{color:var(--acc)}
+.view{display:none}.view.on{display:block}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{border-radius:14px;padding:12px;background:var(--bg)}
+.stat .k{font-size:13px;color:var(--mute);font-weight:600}
+.stat .v{font-size:28px;font-weight:800;line-height:1.15}
+.stat .v small{font-size:15px;color:var(--mute);font-weight:700}
+.stat .d{font-size:13px;font-weight:700}
+.up{color:var(--good)}.down{color:var(--bad)}.flat{color:var(--mute)}
+.chart{width:100%;height:170px;display:block}
+.ctitle{font-size:14px;font-weight:700;color:var(--mute);margin:4px 0 2px}
+.tagrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:14.5px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+.tagrow em{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
+.dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:120px}
+.dow div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:12px;color:var(--mute);font-weight:700}
+.dow i{display:block;width:70%;border-radius:6px 6px 2px 2px;background:var(--acc);min-height:2px}
+.entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border:0;border-top:1px solid var(--line);width:100%;text-align:left;background:none}
+.entry:first-child{border-top:0}
+.entry .dt{font-weight:700;font-size:14px;width:4.6em;line-height:1.25}
+.entry .dt small{display:block;color:var(--mute);font-weight:600}
+.entry .nt{font-size:14.5px}
+.entry .nt small{display:block;color:var(--mute);font-size:13px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pill{font-size:12.5px;font-weight:800;border-radius:8px;padding:3px 7px;white-space:nowrap;color:#1b1b1b}
+.empty{color:var(--mute);font-size:15px;margin:4px 0}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.nudge{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:10px;border-left:5px solid var(--calm);box-shadow:0 1px 2px rgba(10,20,40,.06)}
+.nudge.warn{border-left-color:var(--acc)}.nudge.good{border-left-color:var(--good)}
+.nudge b{display:block;font-size:15px}.nudge span{font-size:14px;color:var(--mute)}
+.trig h3{font-size:14px;margin:12px 0 4px;color:var(--mute);font-weight:700}
+.trig h3:first-child{margin-top:0}
+.sum{list-style:none;padding:0;margin:0 0 4px}
+.sum li{padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.sum li:first-child{border-top:0}
+.sum b{font-weight:800}
+.refl{background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14.5px}
+.refl small{display:block;color:var(--mute);font-weight:700;font-size:12.5px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);font-weight:600;margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.we{display:grid;grid-template-columns:4.2em minmax(0,1fr) minmax(0,1fr) 3.6em;align-items:center;gap:0;padding:4px 0;font-size:13px;color:var(--mute);font-weight:600}
+.we .l{display:flex;justify-content:flex-end;border-right:2px solid var(--line);height:14px}
+.we .r{display:flex;justify-content:flex-start;height:14px}
+.we i{display:block;height:100%;border-radius:4px}
+.we em{font-style:normal;text-align:right;color:var(--ink);font-weight:700}
+.q{margin:14px 0}
+.head{font-size:18px;font-weight:800;margin:0 0 10px}
+.cmp{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.8em;gap:6px 10px;align-items:center;font-size:14px;color:var(--mute);font-weight:600}
+.cmp .ch{grid-column:1/-1;color:var(--ink);font-weight:800;margin-top:6px}
+.cmp b{color:var(--ink);text-align:right}
+.bandkey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute);font-weight:600;margin-top:8px}
+.bandkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tile{border-left:4px solid transparent}
+.tile.lo{border-left-color:var(--lo);background:color-mix(in srgb,var(--lo) 10%,var(--bg))!important}
+.tile.mid{border-left-color:var(--mid);background:color-mix(in srgb,var(--mid) 12%,var(--bg))!important}
+.tile.hi{border-left-color:var(--hi);background:color-mix(in srgb,var(--hi) 12%,var(--bg))!important}
+.story{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:12px;border-left:5px solid var(--line);box-shadow:0 1px 2px rgba(10,20,40,.06)}
+.stats .story{grid-column:1/-1;background:var(--bg);box-shadow:none;margin:0}
+.story.lo{border-left-color:var(--lo)}.story.mid{border-left-color:var(--mid)}.story.hi{border-left-color:var(--hi)}
+.story p{margin:0 0 10px;font-size:16px;line-height:1.45}
+.sdots{display:flex;justify-content:space-between;max-width:320px}
+.sdots span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--mute);font-weight:700}
+.sdots i{width:18px;height:18px;border-radius:50%;border:2px solid}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpis div{background:var(--bg);border-radius:12px;padding:10px;display:flex;flex-direction:column}
+.kpis b{font-size:24px;font-weight:800;line-height:1.15}
+.kpis small{font-size:12.5px;color:var(--mute);font-weight:600}
+.more{margin-top:8px}.more summary{color:var(--mute);font-size:14px}
+.step .prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.step .prog i{display:block;height:100%;background:var(--acc);transition:width .2s}
+.stephead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);font-weight:700}
+.ctx{font-size:13px;color:var(--mute);font-weight:700;margin:4px 0 0}
+.qq{font-size:21px;font-weight:800;line-height:1.25;margin:4px 0 16px}
+.vopts{display:grid;gap:8px}
+.vopts button,.nums button{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:transparent;font-weight:700;font-size:16px}
+.vopts button{text-align:left;padding:0 16px}
+.vopts button[aria-pressed=true],.nums button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.arc{display:block;width:100%;height:auto;max-height:110px;margin:2px 0 6px;overflow:visible}
+.sun{transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+.sun.burst{animation:burst .7s ease-out}
+@keyframes burst{0%{scale:1}40%{scale:1.5}100%{scale:1}}
+.meter{display:inline-flex;align-items:flex-end;gap:3px;margin-right:12px;vertical-align:middle;height:18px}
+.meter i{width:6px;border-radius:2px;background:var(--line)}
+.vopts button[aria-pressed=true] .meter i{background:color-mix(in srgb,var(--card) 35%,transparent)}
+.meter i.on{background:var(--acc)}
+.vopts button[aria-pressed=true] .meter i.on{background:var(--card)}
+.nums button{background:linear-gradient(to top,color-mix(in srgb,var(--good) 22%,transparent) calc(var(--h,0)*1%),transparent 0)}
+@media(prefers-reduced-motion:reduce){.sun{transition:none}.sun.burst{animation:none}}
+.nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.q p{margin:0 0 8px;font-weight:600;font-size:15px}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.opts button{border:1.5px solid var(--line);background:transparent;border-radius:10px;min-height:48px;font-size:11.5px;overflow-wrap:anywhere;hyphens:auto;font-weight:700;line-height:1.15;padding:4px 2px}
+.opts button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.sci p{font-size:14.5px;margin:0 0 10px}
+.sci a{color:var(--acc);overflow-wrap:anywhere}
+.login{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding-bottom:40px}
+.login[hidden]{display:none}
+.login label{display:block;font-weight:700;font-size:14px;margin:0 0 12px}
+.login label .txt{margin-top:6px;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <header><div class="wrap">
+    <p>Daily check-in</p>
+    <h1>Sign in</h1>
+    <p>Your check-ins are private to you.</p>
+  </div></header>
+  <main class="wrap">
+  <form class="card" id="lform" novalidate>
+    <label>Name<input class="txt" id="lUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Password<input class="txt" type="password" id="lPw" autocomplete="current-password" required></label>
+    <div id="lSetup" hidden>
+      <p class="hint" style="margin:0 0 12px">First time here? The password above becomes yours (at least 8 characters). Enter the setup code to confirm.</p>
+      <label>Setup code<input class="txt" id="lCode" autocomplete="off" autocapitalize="none"></label>
+    </div>
+    <button class="save" id="lBtn" type="submit">Sign in</button>
+    <p class="status" id="lMsg" role="status"></p>
+  </form>
+  </main>
+</div>
+<header><div class="wrap">
+  <p id="hello">Daily check-in</p>
+  <h1 id="htitle">How was today?</h1>
+  <p id="streak">Takes about 20 seconds.</p>
+  <div class="datenav" id="dnav">
+    <button id="prevD" aria-label="Previous day">‹</button>
+    <span id="dLabel">Today</span>
+    <button id="nextD" aria-label="Next day">›</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+<div class="banner" id="banner"></div>
+
+<section class="view" id="v-today">
+  <div id="nudges"></div>
+  <div id="planCard"></div>
+  <div id="weekCard"></div>
+  <div class="seg" id="mode" style="--n:3">
+    <button type="button" data-m="day" aria-pressed="true">Daily</button>
+    <button type="button" data-m="now" aria-pressed="false">Right now</button>
+    <button type="button" data-m="weekly" aria-pressed="false">Weekly</button>
+  </div>
+  <div id="weeklyPanel"></div>
+  <div id="dailyForm">
+  <div class="card">
+    <h2 id="moodH">How did the day feel?</h2>
+    <p class="hint">Tap where you are: left to right is unpleasant to pleasant, bottom to top is low to high energy.</p>
+    <div class="gridwrap">
+      <div class="ax top">High energy</div>
+      <div class="ax y"><span>Low</span><span>Energy</span><span>High</span></div>
+      <div class="mgrid" id="mgrid" role="group" aria-label="Mood grid"></div>
+      <div class="ax x"><span>Unpleasant</span><span>Pleasant</span></div>
+    </div>
+    <div class="qname" id="qname"></div>
+    <div class="words" id="words"></div>
+  </div>
+  <div class="card">
+    <h2>Stress</h2>
+    <div class="sval"><b id="sNum">–</b><span id="sTxt">Slide to rate, 0 to 10</span></div>
+    <input type="range" id="stress" min="0" max="10" step="1" value="5" class="unset" aria-label="Stress from 0 to 10">
+    <div class="sl"><span>0 None</span><span>5 Moderate</span><span>10 Extreme</span></div>
+    <div class="bandkey"><span><i style="background:var(--lo)"></i>Low 0–3</span><span><i style="background:var(--mid)"></i>Moderate 4–6</span><span><i style="background:var(--hi)"></i>High 7–10</span></div>
+    <p class="ctitle" style="margin-top:14px">Mostly from <small style="font-weight:500">optional</small></p>
+    <div class="tags" id="src"></div>
+  </div>
+  <div class="card" id="extras">
+    <h2>What shaped it <small>optional</small></h2>
+    <div class="tags" id="tags"></div>
+    <div class="newtag" id="newtag"><input id="tagIn" maxlength="24" placeholder="New tag" aria-label="New tag"><button class="btn" id="tagAdd">Add</button></div>
+    <h2 style="margin-top:16px">What's driving this? <small>optional</small></h2>
+    <textarea id="note" maxlength="300" placeholder="One line is enough"></textarea>
+    <details id="jDet" style="margin-top:6px"><summary>Write it out</summary>
+      <p class="hint" style="margin-top:0">A few minutes of writing about a stressful day can help. Finish with: what would you tell a colleague in this situation?</p>
+      <textarea id="journal" maxlength="4000" style="min-height:140px" placeholder="What happened, how it felt, and what you'd tell a colleague"></textarea>
+    </details>
+  </div>
+  <button class="save" id="save" disabled>Save check-in</button>
+  <p class="status" id="status"></p>
+  </div>
+</section>
+
+<section class="view" id="v-trends">
+  <div class="card">
+    <div class="seg" id="seg">
+      <button type="button" data-r="week" aria-pressed="true">Week</button>
+      <button type="button" data-r="month" aria-pressed="false">Month</button>
+      <button type="button" data-r="year" aria-pressed="false">Year</button>
+    </div>
+    <div class="datenav" style="margin:0 0 14px">
+      <button id="prevW" aria-label="Previous period" class="soft">‹</button>
+      <span id="wLabel" style="flex:1;text-align:center">This week</span>
+      <button id="nextW" aria-label="Next period" class="soft">›</button>
+    </div>
+    <div class="stats" id="wstats"></div>
+  </div>
+  <div class="card" id="digest"></div>
+  <div class="card">
+    <h2 id="chartTitle">Day by day</h2>
+    <div class="ctitle">Mood: unpleasant (−2) to pleasant (+2)</div>
+    <svg class="chart" id="chartM" role="img" aria-label="Mood over time"></svg>
+    <div class="ctitle" style="margin-top:10px">Stress, 0 to 10</div>
+    <svg class="chart" id="chartS" role="img" aria-label="Stress over time"></svg>
+    <div class="bandkey"><span><i style="background:var(--lo)"></i>Low 0–3</span><span><i style="background:var(--mid)"></i>Moderate 4–6</span><span><i style="background:var(--hi)"></i>High 7–10</span></div>
+  </div>
+  <div class="card" id="homeCard"></div>
+  <div class="card">
+    <h2>Work vs home stress <small>weekly, 0 to 16</small></h2>
+    <svg class="chart" id="chartP" role="img" aria-label="Weekly work and home stress scores"></svg>
+    <div class="legend"><span><i style="background:var(--acc)"></i>Work (Friday)</span><span><i style="background:var(--calm)"></i>Home (Sunday)</span></div>
+    <div class="bandkey"><span><i style="background:var(--lo)"></i>Low 0–5</span><span><i style="background:var(--mid)"></i>Moderate 6–9</span><span><i style="background:var(--hi)"></i>High 10–16</span></div>
+    <p class="note" id="pssNote"></p>
+  </div>
+  <div class="card">
+    <h2>Weekend effect <small>stress, weekend vs weekdays</small></h2>
+    <div id="wkend"></div>
+    <p class="note" id="wkendNote"></p>
+  </div>
+  <div class="card">
+    <h2>Stress by day of week</h2>
+    <div class="dow" id="dow"></div>
+    <p class="note" id="dowNote"></p>
+  </div>
+  <div class="card">
+    <h2>Triggers and lifts <small>with vs without a tag</small></h2>
+    <div id="wtags"></div>
+  </div>
+  <div class="card">
+    <h2 id="notesTitle">Notes</h2>
+    <div id="wnotes"></div>
+  </div>
+</section>
+
+<section class="view" id="v-history">
+  <div class="card">
+    <h2>Recent check-ins <small>tap one to edit</small></h2>
+    <div id="hist"></div>
+  </div>
+  <div class="card">
+    <h2>Your check-in plan</h2>
+    <p class="hint" id="planNow"></p>
+    <button class="link" id="planEdit">Change plan</button>
+  </div>
+  <div class="card">
+    <h2>Your data</h2>
+    <p class="hint" id="whoami"></p>
+    <div class="row"><button class="btn" id="expBtn">Export</button><button class="btn ghost" id="impOpen">Import</button></div>
+    <div id="impBox" style="display:none;margin-top:12px">
+      <p class="hint" style="margin:0 0 8px">Paste the text copied from the old tracker, or choose an export file. Entries you already have here are kept.</p>
+      <textarea id="impText" style="min-height:90px;font-size:12px" aria-label="Paste exported data"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn" id="impGo">Import</button><button class="btn ghost" id="impFileB">Choose file</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+    </div>
+    <p class="note" id="impMsg" role="status"></p>
+    <button class="link" id="signOut">Sign out</button>
+  </div>
+  <div class="card sci">
+    <h2>Why it works this way</h2>
+    <p><b>Mood grid.</b> Feelings vary on two dimensions, pleasant to unpleasant and calm to activated. That separates "tense" from "drained", which need different responses. Russell (1980); Posner, Russell and Peterson (2005): <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1351136">pmc.ncbi.nlm.nih.gov/articles/PMC1351136</a></p>
+    <p><b>Naming the feeling.</b> Putting feelings into words dampens the stress response a little (Lieberman et al., 2007: <a href="https://pubmed.ncbi.nlm.nih.gov/17576282/">pubmed.ncbi.nlm.nih.gov/17576282</a>), and people who name emotions precisely cope better under stress (Kashdan, Barrett and McKnight, 2015).</p>
+    <p><b>Right-now entries.</b> Rating feelings in the moment is more accurate than recalling them later, and one prompt a day keeps people logging (<a href="https://www.jmir.org/2021/3/e17023">jmir.org/2021/3/e17023</a>).</p>
+    <p><b>Two weekly checks.</b> The 4-item Perceived Stress Scale is a widely used, validated measure (Cohen, Kamarck and Mermelstein, 1983; <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11742941/">PMC11742941</a>). Asking it once at the end of the work week would mix work and home stress and depend on the day you answer, so it is asked twice: on Friday about work, on Sunday about home life. Comparing the same framing week to week keeps each line consistent.</p>
+    <p><b>Switching off.</b> Mentally detaching from work in time off is one of the strongest predictors of recovery and next-week wellbeing. The Sunday check uses the four detachment questions of the Recovery Experience Questionnaire (Sonnentag and Fritz, 2007). The weekend effect compares weekend stress with the same week's weekdays.</p>
+    <p><b>Averages and patterns.</b> Daily mood is noisy, so month and year views smooth it. Triggers only appear when a tag has at least 5 days with it and 5 without, and they are patterns, not causes.</p>
+    <p><b>Habits.</b> Habits take weeks to form and a missed day doesn't undo one (Lally et al., 2010), so the streak counts days out of the last 7. An if-then plan makes follow-through more likely (Gollwitzer and Sheeran, 2006: <a href="https://cancercontrol.cancer.gov/brp/research/constructs/implementation-intentions">cancercontrol.cancer.gov</a>).</p>
+    <p><b>Writing it out.</b> Expressive writing has small but reliable benefits; a reframing question keeps it from becoming rumination (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3830620">PMC3830620</a>).</p>
+  </div>
+  <p class="note">Your check-ins are private to your own sign-in. Nobody else who signs in to this tracker can see them. This tracker is for self-reflection, not diagnosis. If you're struggling, talk to someone you trust or a professional.</p>
+</section>
+</main>
+
+<nav>
+  <a href="#today" data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.3 2.3 2 4 2s3-.7 4-2M9 9.5h.01M15 9.5h.01" stroke-linecap="round"/></svg>Check in</a>
+  <a href="#trends" data-v="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg>Trends</a>
+  <a href="#history" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10" stroke-linecap="round"/></svg>History</a>
+</nav>
+
+<script>
+{
+const Q={T:{name:'Tense',col:'--qT',words:['Anxious','Frustrated','Overwhelmed','Irritated','Pressured','Restless']},
+ D:{name:'Drained',col:'--qD',words:['Tired','Flat','Sad','Discouraged','Lonely','Bored']},
+ C:{name:'Calm',col:'--qC',words:['Content','Relaxed','Grateful','Peaceful','Relieved','Settled']},
+ E:{name:'Energised',col:'--qE',words:['Excited','Focused','Proud','Motivated','Confident','Joyful']},
+ N:{name:'In between',col:'--line',words:['Okay','Neutral','Mixed','Distracted','Steady','Numb']}};
+const quad=(v,en)=>v==null||!isFinite(v)?null:Math.abs(v)<.5?'N':v>0?(en>0?'E':'C'):(en>0?'T':'D');
+const BASE_TAGS=['Slept well','Poor sleep','Exercise','Heavy workload','Big meeting','Conflict','Travel','Family','Social','Alcohol','Time off'];
+const PSS=[['How often have you felt that you were unable to control the important things in your life?',false],
+ ['How often have you felt confident about your ability to handle your personal problems?',true],
+ ['How often have you felt that things were going your way?',true],
+ ['How often have you felt difficulties were piling up so high that you could not overcome them?',false]];
+const PSSO=['Never','Almost never','Some­times','Fairly often','Very often'];
+const ACTIONS=['take two minutes of slow breathing: in for 4, out for 6.','step outside for a 10-minute walk without your phone.','write down what is weighing on you most, then one small next step.','block 30 minutes tomorrow with no meetings.','tell your partner how the week is going.'];
+const PLANS=['After my morning coffee','When I close my laptop','When I get into bed','After dinner'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const monday=d=>addDays(d,-((d.getDay()+6)%7));
+const fmt=(d,o)=>d.toLocaleDateString(undefined,o);
+const avg=a=>a&&a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+const num=x=>typeof x==='number'&&isFinite(x);
+const sgn=x=>(x>0.05?'+':x<-0.05?'−':'')+Math.abs(x).toFixed(1);
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Stress bands. Daily 0–10: 0–3 low, 4–6 moderate, 7–10 high (the usual split for 0–10 rating scales).
+// PSS-4 0–16 has no clinical cut-offs; 0–5 low, 6–9 moderate, 10+ high sits around the population average (about 6).
+const band=(x,lo,hi)=>x==null||!isFinite(x)?null:x<lo?'lo':x<hi?'mid':'hi';
+const sB=x=>band(x,3.5,6.5),pB=x=>band(x,5.5,9.5);
+const gB=(x,lo,hi)=>x==null||!isFinite(x)?null:x>=hi?'lo':x>=lo?'mid':'hi'; // higher is better
+const bc=b=>b?`var(--${b})`:'var(--mute)';
+const BW={lo:'Low',mid:'Moderate',hi:'High'};
+const tile=(label,val,max,b,word)=>`<div class="tile ${b||''}"><small>${label}</small><b style="color:${bc(b)}">${val}</b><small>/${max}</small>${b?`<small style="color:${bc(b)};font-weight:800">${word||BW[b]}</small>`:''}</div>`;
+
+let db=null,uid=null,coll=null;
+const raw=new Map();     // date -> stored day doc
+const wk=new Map();      // 'work:<monday>' / 'home:<monday>' / 'pss:<monday>' (before the split) -> weekly check
+let settings={};
+const allDocs=new Map(); // every stored record, for export
+let loaded=false;
+let day=today(),mode='day';
+let form,dirty=false,saving=false;
+let customTags=[];
+try{customTags=JSON.parse(localStorage.getItem('ct')||'[]')}catch(e){}
+
+// Every day becomes: v (−2..2 pleasant), en (−2..2 energy), stress (0..10). First-version entries used 1–5 scales.
+function norm(x){
+  if(!x)return null;
+  let v,en,stress;
+  if(x.ver===2){v=x.v;en=x.en;stress=x.stress}
+  else if(num(x.mood)){v=x.mood-3;en=null;stress=num(x.stress)?Math.round((x.stress-1)*2.5):null}
+  const m=(x.moments||[]).filter(q=>num(q.v)&&num(q.stress));
+  const checked=num(v)&&num(stress);
+  if(!checked&&!m.length)return null;
+  return{v:checked?v:avg(m.map(q=>q.v)),en:checked?en:avg(m.map(q=>q.en)),stress:checked?stress:avg(m.map(q=>q.stress)),
+    emo:x.emo||'',src:x.src||'',tags:x.tags||[],note:x.note||'',journal:x.journal||'',moments:m,checked};
+}
+const get=k=>norm(raw.get(k));
+
+/* ---------- daily check-in ---------- */
+function blank(){return{v:null,en:null,emo:'',stress:null,src:'',tags:[],note:'',journal:''}}
+const SRC=[['work','Work'],['home','Home'],['both','Both'],['none','Neither']];
+(function(){
+  let h='';
+  for(let en=2;en>=-2;en--)for(let v=-2;v<=2;v++){
+    const q=quad(v,en),a=.35+.65*Math.max(Math.abs(v),Math.abs(en))/2;
+    h+=`<button type="button" data-v="${v}" data-en="${en}" aria-pressed="false" aria-label="${Q[q].name}: ${v>0?'pleasant':v<0?'unpleasant':'neutral'}, ${en>0?'high':en<0?'low':'medium'} energy" style="background:color-mix(in srgb,var(${Q[q].col}) ${Math.round(a*100)}%,transparent)"></button>`;
+  }
+  $('mgrid').innerHTML=h;
+})();
+$('mgrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const v=+b.dataset.v,en=+b.dataset.en;
+  if(quad(v,en)!==quad(form.v,form.en))form.emo='';
+  form.v=v;form.en=en;dirty=true;paintForm();});
+$('words').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;form.emo=form.emo===b.dataset.w?'':b.dataset.w;dirty=true;paintForm()});
+$('stress').addEventListener('input',()=>{form.stress=+$('stress').value;dirty=true;paintForm()});
+$('src').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;form.src=form.src===b.dataset.s?'':b.dataset.s;dirty=true;paintForm()});
+
+function allTags(){
+  const s=new Set([...BASE_TAGS,...customTags]);
+  for(const k of raw.keys()){const x=get(k);x&&x.tags.forEach(t=>s.add(t))}
+  form.tags.forEach(t=>s.add(t));
+  return[...s];
+}
+function paintTags(){
+  $('tags').innerHTML=allTags().map(t=>`<button type="button" class="chip" data-t="${esc(t)}" aria-pressed="${form.tags.includes(t)}">${esc(t)}</button>`).join('')+'<button type="button" class="chip add" id="addBtn">+ Tag</button>';
+}
+$('tags').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='addBtn'){$('newtag').classList.toggle('on');$('tagIn').focus();return}
+  const t=b.dataset.t,i=form.tags.indexOf(t);
+  if(i<0)form.tags.push(t);else form.tags.splice(i,1);
+  dirty=true;b.setAttribute('aria-pressed',i<0);paintSave();
+});
+function addTag(){
+  const t=$('tagIn').value.trim().replace(/\s+/g,' ');if(!t)return;
+  if(!customTags.includes(t)&&!BASE_TAGS.includes(t)){customTags.push(t);try{localStorage.setItem('ct',JSON.stringify(customTags))}catch(e){}}
+  if(!form.tags.includes(t))form.tags.push(t);
+  dirty=true;$('tagIn').value='';$('newtag').classList.remove('on');paintTags();paintSave();
+}
+$('tagAdd').onclick=addTag;
+$('tagIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTag()}});
+$('note').addEventListener('input',()=>{form.note=$('note').value;dirty=true;paintSave()});
+$('journal').addEventListener('input',()=>{form.journal=$('journal').value;dirty=true;paintSave()});
+
+const stressWord=s=>s<=1?'Hardly any':s<=3?'Mild':s<=6?'Moderate':s<=8?'High':'Extreme';
+function paintForm(){
+  $('mgrid').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===form.v&&+b.dataset.en===form.en));
+  const q=quad(form.v,form.en);
+  $('qname').textContent=q?Q[q].name+(form.emo?' · '+form.emo:'. Name the feeling?'):'';
+  $('words').innerHTML=q?Q[q].words.map(w=>`<button type="button" class="chip" data-w="${w}" aria-pressed="${form.emo===w}">${w}</button>`).join(''):'';
+  const s=form.stress;
+  $('stress').classList.toggle('unset',s==null);
+  if(s!=null)$('stress').value=s;
+  $('sNum').textContent=s==null?'–':s;
+  $('sNum').style.color=bc(sB(s));$('stress').style.accentColor=s==null?'':bc(sB(s));
+  $('sTxt').textContent=s==null?'Slide to rate, 0 to 10':stressWord(s);
+  $('src').innerHTML=SRC.map(([k,l])=>`<button type="button" class="chip" data-s="${k}" aria-pressed="${form.src===k}">${l}</button>`).join('');
+  paintSave();
+}
+function paintSave(){
+  const ok=form.v!=null&&form.stress!=null&&db&&uid&&!saving;
+  const ex=mode==='day'&&get(key(day))?.checked;
+  $('save').disabled=!ok||(!dirty&&ex);
+  $('save').textContent=saving?'Saving…':mode==='now'?'Save this moment':ex?(dirty?'Update check-in':'Saved'):'Save check-in';
+}
+function loadForm(){
+  const x=raw.get(key(day)),n=get(key(day));
+  form=blank();
+  if(mode==='day'&&n&&n.checked)form={v:Math.round(n.v),en:num(n.en)?Math.round(n.en):0,emo:n.emo,stress:Math.round(n.stress),src:n.src,tags:[...n.tags],note:n.note,journal:n.journal};
+  else if(mode==='day'&&x){form.tags=[...(x.tags||[])];form.note=x.note||'';form.journal=x.journal||''}
+  dirty=false;$('note').value=form.note;$('journal').value=form.journal;$('jDet').open=!!form.journal;
+  paintTags();paintForm();
+}
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  if(m==='now')day=today();
+  $('dailyForm').style.display=m==='weekly'?'none':'';
+  if(m!=='weekly'){open=null;$('weeklyPanel').innerHTML=''}
+  paintWeekCard();
+  if(m==='weekly'){$('status').textContent='';paintHeader();return}
+  $('moodH').textContent=m==='now'?'How do you feel right now?':+day===+today()?'How did the day feel?':'How did that day feel?';
+  $('extras').style.display=m==='now'?'none':'';
+  $('status').textContent='';
+  loadForm();paintHeader();
+}
+$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+
+$('save').onclick=async()=>{
+  if(!coll||saving)return;
+  saving=true;paintSave();
+  const k=key(day),prev=raw.get(k)||{},now=new Date().toISOString();
+  let body;
+  if(mode==='now'){
+    const m=(prev.moments||[]).slice(-23);
+    m.push({t:now,v:form.v,en:form.en,emo:form.emo,stress:form.stress,src:form.src});
+    body={...prev,date:k,moments:m,ver:prev.ver||(num(prev.mood)?1:2),updatedAt:now,createdAt:prev.createdAt||now};
+  }else{
+    body={date:k,ver:2,v:form.v,en:form.en,emo:form.emo,stress:form.stress,src:form.src,tags:form.tags.slice(0,20),note:form.note.trim().slice(0,300),journal:form.journal.trim().slice(0,4000),moments:prev.moments||[],updatedAt:now,createdAt:prev.createdAt||now};
+  }
+  try{
+    await coll.doc(k).set(body);
+    raw.set(k,body);dirty=false;
+    $('status').textContent=mode==='now'?'Moment saved at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.':'Saved. See your patterns under Trends.';
+    if(mode==='now'){form=blank();paintForm()}
+    paintNudges();paintWeekCard();
+  }catch(e){
+    $('status').textContent=e&&e.code==='invalid_argument'?'Saving is not allowed for your sign-in. Ask the owner to share this page with you as an Editor.':'Could not save. Check your connection and try again.';
+  }
+  saving=false;paintSave();paintHeader();
+};
+
+/* ---------- header ---------- */
+function paintHeader(){
+  const t=today(),isT=+day===+t;
+  $('dLabel').textContent=isT?'Today, '+fmt(day,{month:'short',day:'numeric'}):+day===+addDays(t,-1)?'Yesterday, '+fmt(day,{month:'short',day:'numeric'}):fmt(day,{weekday:'long',month:'short',day:'numeric'});
+  $('nextD').disabled=isT;
+  const h=new Date().getHours();
+  $('hello').textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  let c=0;for(let i=0;i<7;i++)if(get(key(addDays(t,-i))))c++;
+  const v=location.hash.slice(1)||'today';
+  $('htitle').textContent=v==='trends'?'Your trends':v==='history'?'History':mode==='now'?'Right now':mode==='weekly'?'Weekly checks':isT?'How was today?':'How was this day?';
+  $('streak').textContent=!loaded?'Loading your check-ins…':settings.plan&&v==='today'?`${settings.plan}, I check in. ${c} of the last 7 days so far.`:`${c} of the last 7 days checked in.`;
+  $('dnav').style.display=v==='today'&&mode==='day'?'flex':'none';
+}
+$('prevD').onclick=()=>{day=addDays(day,-1);setMode('day')};
+$('nextD').onclick=()=>{if(+day<+today()){day=addDays(day,1);setMode('day')}};
+
+/* ---------- if-then plan ---------- */
+let planOpen=false;
+function paintPlan(){
+  $('planNow').textContent=settings.plan?`${settings.plan}, I check in.`:'No plan set yet.';
+  if(!loaded||!uid||(settings.plan&&!planOpen)){$('planCard').innerHTML='';return}
+  $('planCard').innerHTML=`<div class="card"><h2>Pick a moment to check in</h2><p class="hint" style="margin:0 0 12px">Tying a new habit to something you already do makes it much more likely to stick. Finish the sentence: "___, I check in."</p>
+  <div class="tags">${PLANS.map(p=>`<button type="button" class="chip" data-p="${p}" aria-pressed="${settings.plan===p}">${p}</button>`).join('')}</div>
+  <div style="display:flex;gap:8px;margin-top:10px"><input class="txt" id="planIn" maxlength="60" placeholder="Or write your own" aria-label="Your own moment"><button class="btn" id="planSave">Set</button></div></div>`;
+}
+async function savePlan(p){
+  p=p.trim();if(!p||!coll)return;
+  const s={...settings,plan:p,updatedAt:new Date().toISOString()};
+  try{await coll.doc('settings').set(s);settings=s;planOpen=false;paintPlan();paintHeader()}catch(e){}
+}
+$('planCard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p)savePlan(b.dataset.p);if(b.id==='planSave')savePlan($('planIn').value)});
+$('planEdit').onclick=()=>{planOpen=true;location.hash='today';paintPlan()};
+
+/* ---------- weekly checks: work week (Friday) and weekend/personal (Sunday) ---------- */
+function inRange(s,e){const out=[];for(let d=new Date(s);+d<=+e;d=addDays(d,1)){const x=get(key(d));if(x)out.push({d:new Date(d),e:x})}return out}
+const dayScore=x=>x.e.v*2-x.e.stress/2.5;
+function triggers(list){
+  const tags=new Set();list.forEach(x=>x.e.tags.forEach(t=>tags.add(t)));
+  const out=[],need=[];
+  for(const t of tags){
+    const w=list.filter(x=>x.e.tags.includes(t)),wo=list.filter(x=>!x.e.tags.includes(t));
+    if(w.length<5||wo.length<5){need.push(t);continue}
+    out.push({t,n:w.length,ds:avg(w.map(x=>x.e.stress))-avg(wo.map(x=>x.e.stress)),dv:avg(w.map(x=>x.e.v))-avg(wo.map(x=>x.e.v))});
+  }
+  return{out,need};
+}
+const AGREE=['Not at all','A little','Somewhat','Mostly','Fully'];
+const KIND={
+  work:{title:'Work-week check',from:0,to:4,frame:'Thinking about work this week (Monday to Friday), how often have you felt…',
+    refl:[['drained','What drained you most at work?'],['energy','What went well at work?'],['next','One thing to change at work next week']],
+    sumLabel:'Monday to Friday'},
+  home:{title:'Weekend and personal check',from:5,to:6,frame:'Thinking about your personal and home life this week, how often have you felt…',
+    refl:[['drained','What drained you outside work?'],['energy','What recharged you this weekend?'],['next','One thing to protect next weekend']],
+    sumLabel:'Saturday and Sunday'}};
+// Psychological detachment items, Recovery Experience Questionnaire (Sonnentag & Fritz, 2007), framed on the weekend
+const DET=['I forgot about work.','I didn’t think about work at all.','I distanced myself from my work.','I got a break from the demands of work.'];
+const chk=(kind,ws)=>wk.get(kind+':'+key(ws));
+const weekRange=ws=>fmt(ws,{month:'short',day:'numeric'})+' – '+fmt(addDays(ws,6),{month:'short',day:'numeric'});
+const srcLine=list=>{const c={};list.forEach(x=>{if(x.e.src)c[x.e.src]=(c[x.e.src]||0)+1});const n=Object.values(c).reduce((a,b)=>a+b,0);if(!n)return'';
+  const lab={work:'work',home:'home',both:'both work and home',none:'neither'};const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
+  return`Stress came mostly from <b>${lab[top[0]]}</b> (${top[1]} of the ${n} day${n>1?'s':''} you noted it).`};
+function weekendEffect(ws){
+  const wd=inRange(ws,addDays(ws,4)),we=inRange(addDays(ws,5),addDays(ws,6));
+  if(wd.length<2||!we.length)return null;
+  return{ds:avg(we.map(x=>x.e.stress))-avg(wd.map(x=>x.e.stress)),dv:avg(we.map(x=>x.e.v))-avg(wd.map(x=>x.e.v))};
+}
+function summary(kind,ws){
+  const K=KIND[kind],s=addDays(ws,K.from),e=addDays(ws,K.to),n=K.to-K.from+1;
+  const cur=inRange(s,e),prev=inRange(addDays(s,-7),addDays(e,-7));
+  if(!cur.length)return`<p class="empty">No daily check-ins ${kind==='work'?'this work week':'this weekend'} yet.</p>`;
+  const cv=avg(cur.map(x=>x.e.v)),cs=avg(cur.map(x=>x.e.stress)),pv=avg(prev.map(x=>x.e.v)),ps=avg(prev.map(x=>x.e.stress));
+  const lastW=kind==='work'?'last work week':'last weekend';
+  const ch=(c,p,goodUp)=>p==null?'':Math.abs(c-p)<.1?`, same as ${lastW}`:`, <span class="${(goodUp?c>p:c<p)?'up':'down'}">${c>p?'up':'down'} ${Math.abs(c-p).toFixed(1)}</span> on ${lastW}`;
+  const qs={};cur.forEach(x=>{const q=quad(x.e.v,x.e.en);if(q)qs[q]=(qs[q]||0)+1});
+  const top=Object.entries(qs).sort((a,b)=>b[1]-a[1])[0];
+  const emos={};cur.forEach(x=>{if(x.e.emo)emos[x.e.emo]=(emos[x.e.emo]||0)+1});
+  const te=Object.entries(emos).sort((a,b)=>b[1]-a[1]).slice(0,2).map(a=>a[0].toLowerCase());
+  const dl=x=>fmt(x.d,{weekday:'long'})+(x.e.tags.length?' ('+x.e.tags.slice(0,3).join(', ')+')':'');
+  const li=[`<b>${cur.length} of ${n} days</b> logged, ${K.sumLabel}.`,
+    `Mood averaged <b>${sgn(cv)}</b> on a −2 to +2 scale${ch(cv,pv,true)}.`,
+    `Stress averaged <b>${cs.toFixed(1)}/10</b>${ch(cs,ps,false)}.`,
+    `You felt <b>${Q[top[0]].name.toLowerCase()}</b> most often${te.length?', and the words you picked most were '+esc(te.join(' and ')):''}.`];
+  const sl=srcLine(cur);if(sl)li.push(sl);
+  if(kind==='work'){
+    if(cur.length>=2){const srt=cur.slice().sort((a,b)=>dayScore(b)-dayScore(a));li.push(`Best day: <b>${esc(dl(srt[0]))}</b>. Hardest: <b>${esc(dl(srt[srt.length-1]))}</b>.`)}
+    const {out}=triggers(inRange(addDays(ws,-49),e).filter(x=>(x.d.getDay()+6)%7<5));
+    const tr=out.filter(o=>o.ds>=.5).sort((a,b)=>b.ds-a.ds)[0];
+    if(tr)li.push(`On work days over the last 8 weeks, stress runs <b>${tr.ds.toFixed(1)} higher</b> on days tagged ${esc(tr.t)}.`);
+  }else{
+    const we=weekendEffect(ws);
+    if(we)li.push(`Weekend vs this work week: stress <b class="${we.ds<=0?'up':'down'}">${we.ds<=0?'down':'up'} ${Math.abs(we.ds).toFixed(1)}</b>, mood <b class="${we.dv>=0?'up':'down'}">${we.dv>=0?'up':'down'} ${Math.abs(we.dv).toFixed(1)}</b>. ${we.ds<=-.5?'The weekend helped.':we.ds>=.5?'The weekend added stress.':'The weekend made little difference.'}`);
+    const {out}=triggers(inRange(addDays(ws,-49),addDays(ws,6)).filter(x=>(x.d.getDay()+6)%7>=5));
+    const lf=out.filter(o=>o.dv>=.3).sort((a,b)=>b.dv-a.dv)[0];
+    if(lf)li.push(`Weekend days tagged ${esc(lf.t)} feel <b>${lf.dv.toFixed(1)} more pleasant</b>.`);
+  }
+  return`<ul class="sum">${li.map(l=>`<li>${l}</li>`).join('')}</ul>`;
+}
+// Short wording; item content follows the PSS-4 and REQ detachment items
+const PSS_SHORT=['unable to control the important things in your life','confident in your ability to handle personal problems','that things were going your way','that difficulties were piling up too high to overcome'];
+const DET_SHORT=['I forgot about work','I didn’t think about work at all','I distanced myself from work','I got a break from work’s demands'];
+function glance(kind,ws){
+  const K=KIND[kind],cur=inRange(addDays(ws,K.from),addDays(ws,K.to));
+  const more=`<details class="more"><summary>More detail</summary>${summary(kind,ws)}</details>`;
+  if(kind==='home'){
+    const wd=inRange(ws,addDays(ws,4)),we=inRange(addDays(ws,5),addDays(ws,6));
+    if(!we.length)return`<p class="empty">No weekend check-ins yet.</p>`;
+    const x=weekendEffect(ws);
+    const head=!x?'Not enough weekday check-ins to compare.':x.ds<=-.5?'Your weekend helped.':x.ds>=.5?'Your weekend added stress.':'Weekend felt about like the work week.';
+    const row=(lab,val,pct,col)=>`<span>${lab}</span><div class="bar"><i style="width:${Math.max(3,pct)}%;background:${col}"></i></div><b>${val}</b>`;
+    const sW=avg(wd.map(q=>q.e.stress)),sE=avg(we.map(q=>q.e.stress)),mW=avg(wd.map(q=>q.e.v)),mE=avg(we.map(q=>q.e.v));
+    return`<p class="head">${head}</p><div class="cmp">
+      <div class="ch">Stress</div>${sW!=null?row('Weekdays',sW.toFixed(1),sW*10,bc(sB(sW))):''}${row('Weekend',sE.toFixed(1),sE*10,bc(sB(sE)))}
+      <div class="ch">Mood</div>${mW!=null?row('Weekdays',sgn(mW),(mW+2)*25,'var(--line)'):''}${row('Weekend',sgn(mE),(mE+2)*25,'var(--good)')}
+    </div>${more}`;
+  }
+  if(!cur.length)return`<p class="empty">No work-day check-ins yet this week.</p>`;
+  const cv=avg(cur.map(x=>x.e.v)),cs=avg(cur.map(x=>x.e.stress));
+  const qs={};cur.forEach(x=>{const q=quad(x.e.v,x.e.en);if(q)qs[q]=(qs[q]||0)+1});
+  const top=Object.entries(qs).sort((a,b)=>b[1]-a[1])[0];
+  return`<div class="kpis">${tile('Stress',cs.toFixed(1),10,sB(cs))}<div><small>Mood</small><b style="color:${cv>=0?'var(--good)':'var(--bad)'}">${sgn(cv)}</b><small>of ±2</small></div><div><small>Mostly</small><b style="font-size:17px">${Q[top[0]].name}</b><small>${cur.length} of 5 days</small></div></div>${more}`;
+}
+function reflHtml(kind,w){
+  if(!w)return'';
+  let h=`<div class="kpis" style="margin-top:10px">`+tile(kind==='work'?'Work stress':'Home stress',w.score,16,pB(w.score));
+  if(kind==='home'&&num(w.detach))h+=tile('Switched off',w.detach.toFixed(1),5,gB(w.detach,2.5,4),{lo:'Well',mid:'Partly',hi:'Barely'}[gB(w.detach,2.5,4)]);
+  if(kind==='home'&&num(w.rested))h+=tile('Rested',w.rested,10,gB(w.rested,4,7),{lo:'Good',mid:'Okay',hi:'Low'}[gB(w.rested,4,7)]);
+  h+='</div>';
+  const texts=[w.note,w.drained,w.energy,w.next].filter(Boolean);
+  if(texts.length)h+=`<div class="refl">${texts.map(esc).join('<br>')}</div>`;
+  return h;
+}
+// Friday: work check (open until Sunday). Sunday: weekend check (open until Monday for the week just ended).
+function due(){
+  const t=today(),dow=(t.getDay()+6)%7,m=monday(t),out=[];
+  if(dow>=4)out.push(['work',m]);
+  if(dow===6)out.push(['home',m]);
+  if(dow===0)out.push(['home',addDays(m,-7)]);
+  return out;
+}
+let open=null,ans={};
+const pssScore=a=>a.reduce((s,x,i)=>s+(PSS[i][1]?4-x:x),0);
+function steps(kind){
+  const ctx=kind==='work'?'At work this week':'In your home life this week';
+  const st=PSS.map((_,i)=>({g:'pss',i,ctx,q:'How often did you feel '+PSS_SHORT[i]+'?',opts:PSSO}));
+  if(kind==='home'){DET_SHORT.forEach((q,i)=>st.push({g:'det',i,ctx:'This weekend',q:'“'+q+'.”',opts:AGREE}));
+    st.push({g:'rested',ctx:'The week ahead',q:'How rested do you feel?'})}
+  st.push({g:'note'});
+  return st;
+}
+const val=s=>s.g==='rested'?ans.rested:s.g==='note'?null:ans[s.g][s.i];
+function ready(){return open&&ans.pss.every(x=>x!=null)&&(open.kind==='work'||(ans.det.every(x=>x!=null)&&ans.rested!=null))}
+// A sun travels along an arc, one stop per question; the weekend version sets into a moonlit sky.
+function arc(step,n,kind,done){
+  const W=320,H=96,P=(t)=>{const x0=24,x1=W-24,y0=80,cy=-6,u=1-t;return[u*u*x0+2*u*t*(W/2)+t*t*x1,u*u*y0+2*u*t*cy+t*t*y0]};
+  const col=kind==='work'?'#f2a93b':'#3aa6d9',cur=done?n:Math.max(0,step);
+  let g=`<path d="M24 80 Q ${W/2} -6 ${W-24} 80" fill="none" stroke="var(--line)" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>`;
+  for(let i=0;i<=n;i++){const[x,y]=P(i/n),hit=i<cur;
+    g+=i===n?`<g transform="translate(${x} ${y})"><path d="M0 -11 l3 6 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1z" fill="${done?col:'var(--line)'}"/></g>`
+      :`<circle cx="${x}" cy="${y}" r="${hit?7:5}" fill="${hit?col:'var(--card)'}" stroke="${hit?col:'var(--line)'}" stroke-width="2.5"/>`}
+  const[sx,sy]=P(cur/n);
+  const rays=[...Array(8)].map((_,k)=>{const a=k*Math.PI/4;return`<line x1="${Math.cos(a)*16}" y1="${Math.sin(a)*16}" x2="${Math.cos(a)*21}" y2="${Math.sin(a)*21}" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`}).join('');
+  g+=`<g class="sun${done?' burst':''}" style="transform:translate(${sx}px,${sy}px)">${rays}<circle r="12" fill="${col}"/><circle cx="-4" cy="-2" r="1.6" fill="#1b2440"/><circle cx="4" cy="-2" r="1.6" fill="#1b2440"/><path d="M-4 3 q4 4 8 0" stroke="#1b2440" stroke-width="1.8" fill="none" stroke-linecap="round"/></g>`;
+  return`<svg class="arc" viewBox="0 0 ${W} ${H}" role="img" aria-label="${done?'All done':`Question ${cur+1} of ${n}`}">${g}</svg>`;
+}
+// Little bar meter beside each answer: more bars = more often / more agreement
+const meter=(j,n)=>`<span class="meter">${[...Array(n-1)].map((_,k)=>`<i class="${k<j?'on':''}" style="height:${6+k*4}px"></i>`).join('')}</span>`;
+function checkView(){
+  const {kind,ws,step}=open,K=KIND[kind],st=steps(kind);
+  if(step<0)return`<h2>${K.title} <small>${weekRange(ws)}</small></h2>${glance(kind,ws)}
+    ${arc(-1,st.length-1,kind,false)}<button class="save" data-go="0" style="margin-top:6px">Start · ${st.length-1} quick questions</button>
+    <button class="link" data-close="1">Not now</button>`;
+  const s=st[step],pct=Math.round(step/(st.length-1)*100);
+  let h=`<div class="stephead"><button class="link" data-go="${step-1}" aria-label="Back">‹ Back</button><span>${s.g==='note'?'Last one, optional':`${step+1} of ${st.length-1}`}</span></div>${arc(step,st.length-1,kind,s.g==='note')}`;
+  if(s.g==='note'){
+    h+=`<p class="ctx">Optional</p><p class="qq">What made the ${kind==='work'?'week':'weekend'} good or bad?</p>
+    <textarea id="wNote" maxlength="300" placeholder="A line or two is enough" aria-label="What made the ${kind==='work'?'week':'weekend'} good or bad?">${esc(ans.note||'')}</textarea>
+    <button class="save" id="wSave" style="margin-top:12px" ${ready()?'':'disabled'}>Save</button>
+    ${ready()?'':'<p class="note">Some questions are unanswered. Go back to finish them.</p>'}`;
+  }else if(s.g==='rested'){
+    h+=`<p class="ctx">${s.ctx}</p><p class="qq">${s.q}</p><div class="nums">${[...Array(11)].map((_,j)=>`<button type="button" data-g="rested" data-a="${j}" aria-pressed="${ans.rested===j}" style="--h:${j*12}">${j}</button>`).join('')}</div><div class="sl" style="margin-top:6px"><span>0 Exhausted</span><span>10 Fully rested</span></div>`;
+  }else{
+    h+=`<p class="ctx">${s.ctx}</p><p class="qq">${s.q}</p><div class="vopts">${s.opts.map((o,j)=>`<button type="button" data-g="${s.g}" data-i="${s.i}" data-a="${j}" aria-pressed="${val(s)===j}">${meter(j,s.opts.length)}${o.replace('­','')}</button>`).join('')}</div>`;
+  }
+  return h;
+}
+function startCheck(kind,ws){
+  const ex=chk(kind,ws);
+  open={kind,ws,step:-1};
+  ans={pss:ex?ex.answers.slice():[null,null,null,null],det:ex?.detAnswers?ex.detAnswers.slice():[null,null,null,null],rested:ex?.rested??null,
+    note:ex?(ex.note||[ex.drained,ex.energy,ex.next].filter(Boolean).join(' · ')):''};
+}
+// One or two plain sentences on the week's stress, using the same bands as the colours.
+function stressStory(ws){
+  const days=[...Array(7)].map((_,i)=>{const d=addDays(ws,i);return{d,e:get(key(d))}});
+  const wd=days.slice(0,5).filter(x=>x.e),we=days.slice(5).filter(x=>x.e);
+  const W=chk('work',ws),H=chk('home',ws);
+  const lw={lo:'low',mid:'moderate',hi:'high'},rank={lo:0,mid:1,hi:2};
+  const wdB=W?pB(W.score):wd.length?sB(avg(wd.map(x=>x.e.stress))):null;
+  const weB=we.length?sB(avg(we.map(x=>x.e.stress))):null;
+  const parts=[];
+  if(wdB){let t=`Work stress was <b style="color:${bc(wdB)}">${lw[wdB]}</b> this week`;
+    if(weB)t+=rank[weB]<rank[wdB]?`, and the weekend brought it down to <b style="color:${bc(weB)}">${lw[weB]}</b>.`:rank[weB]>rank[wdB]?`, and it rose to <b style="color:${bc(weB)}">${lw[weB]}</b> over the weekend.`:`, and it stayed ${lw[weB]} over the weekend.`;
+    else t+='.';parts.push(t)}
+  else if(weB)parts.push(`Weekend stress was <b style="color:${bc(weB)}">${lw[weB]}</b>.`);
+  const extra=[];
+  if(H)extra.push(`stress at home felt ${lw[pB(H.score)]}`);
+  if(H&&num(H.detach)&&gB(H.detach,2.5,4)==='hi')extra.push('switching off from work was hard');
+  const all=days.filter(x=>x.e);
+  if(all.length>=3){const top=all.slice().sort((a,b)=>b.e.stress-a.e.stress)[0];if(top.e.stress>=6.5)extra.push(`${fmt(top.d,{weekday:'long'})} was the toughest day`)}
+  if(extra.length)parts.push(extra.join(', ').replace(/^./,c=>c.toUpperCase())+'.');
+  const worst=[wdB,weB,H?pB(H.score):null].filter(Boolean).sort((a,b)=>rank[b]-rank[a])[0];
+  const dots=days.map(x=>{const b=x.e?sB(x.e.stress):null;return`<span title="${fmt(x.d,{weekday:'long'})}"><i style="background:${b?bc(b):'transparent'};border-color:${b?bc(b):'var(--line)'}"></i>${fmt(x.d,{weekday:'narrow'})}</span>`}).join('');
+  return`<div class="story ${worst||''}"><p>${parts.length?parts.join(' '):'No stress check-ins this week yet.'}</p><div class="sdots">${dots}</div></div>`;
+}
+let wSel=null;
+function paintWeekCard(){
+  const el=$('weekCard'),wp=$('weeklyPanel');
+  if(!loaded||!uid){el.innerHTML='';wp.innerHTML=mode==='weekly'?'<p class="empty">Loading…</p>':'';return}
+  if(mode==='weekly'){
+    el.innerHTML='';
+    if(open){wp.innerHTML=`<div class="card step">${checkView()}</div>`;return}
+    const t=today(),dow=(t.getDay()+6)%7,m=monday(t);
+    if(!wSel)wSel=dow>=4?m:addDays(m,-7);
+    const row=k=>{const w=chk(k,wSel);
+      return`<div class="card"><h2>${k==='work'?'Work-week check':'Weekend check'} <small>${k==='work'?'best on Friday':'best on Sunday'}</small></h2>
+      <p class="hint" style="margin:0 0 10px">${k==='work'?'How work went, Monday to Friday. 4 quick questions.':'How the weekend compared, and how rested you feel. 9 quick questions.'}</p>
+      ${w?reflHtml(k,w):''}
+      <button class="save${w?' done':''}" data-open="${k}:${key(wSel)}" style="margin-top:10px">${w?'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Done · Edit answers':'Start'}</button></div>`};
+    wp.innerHTML=`<div class="seg" id="wkSel" style="--n:2"><button type="button" data-w="${key(addDays(m,-7))}" aria-pressed="${+wSel!==+m}">Last week</button><button type="button" data-w="${key(m)}" aria-pressed="${+wSel===+m}">This week</button></div>${stressStory(wSel)}${row('work')}${row('home')}`;
+    return;
+  }
+  wp.innerHTML='';
+  const d=due().filter(([k,ws])=>!chk(k,ws));
+  el.innerHTML=d.map(([k,ws])=>`<div class="nudge ${k==='work'?'warn':''}"><b>${k==='work'?'Work-week check':'Weekend check'}</b><span>${k==='work'?'4 quick questions on how work went this week.':'9 quick questions on your weekend and how rested you feel.'}</span><div><button class="link" data-open="${k}:${key(ws)}">Start</button></div></div>`).join('');
+}
+let advT=null;
+async function weekClick(e){
+  if(e.target.closest('textarea'))return;
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.w){wSel=parse(b.dataset.w);paintWeekCard();return}
+  if(b.dataset.open){const[k,w]=b.dataset.open.split(':');
+    if(location.hash!=='#today'&&location.hash!=='')location.hash='today';
+    if(mode!=='weekly')setMode('weekly');
+    startCheck(k,parse(w));paintWeekCard();
+    setTimeout(()=>$('mode').scrollIntoView({block:'start'}),0);return}
+  if(b.dataset.close){open=null;paintWeekCard();return}
+  if(b.dataset.go!=null&&open){open.step=Math.max(-1,+b.dataset.go);paintWeekCard();$('mode').scrollIntoView({block:'start'});return}
+  if(b.dataset.g&&open){
+    if(b.dataset.g==='rested')ans.rested=+b.dataset.a;else ans[b.dataset.g][+b.dataset.i]=+b.dataset.a;
+    b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+    clearTimeout(advT);advT=setTimeout(()=>{if(!open)return;open.step=Math.min(open.step+1,steps(open.kind).length-1);paintWeekCard()},220);
+    return}
+  if(b.id==='wSave'&&coll&&ready()){
+    const {kind,ws}=open,k=key(ws);
+    const d={kind,week:k,answers:ans.pss.slice(),score:pssScore(ans.pss),note:(ans.note||'').trim().slice(0,300),savedAt:new Date().toISOString()};
+    if(kind==='home'){d.detAnswers=ans.det.slice();d.detach=avg(ans.det.map(x=>x+1));d.rested=ans.rested}
+    b.disabled=true;b.textContent='Saving…';
+    try{await coll.doc(kind+'-'+k).set(d);wk.set(kind+':'+k,d);open=null;paintNudges();
+      paintWeekCard();$('weeklyPanel').insertAdjacentHTML('afterbegin',`<div class="nudge good">${arc(0,1,kind,true)}<b>Done. Nice work.</b><span>${kind==='work'?'Work':'Home'} stress ${d.score}/16${kind==='home'?` · switched off ${d.detach.toFixed(1)}/5 · rested ${d.rested}/10`:''}. See it under Trends.</span></div>`)}
+    catch(err){b.disabled=false;b.textContent='Save'}
+  }
+}
+function weekInput(e){if(e.target.id==='wNote')ans.note=e.target.value}
+['weekCard','weeklyPanel','digest','homeCard'].forEach(id=>{$(id).addEventListener('click',weekClick);$(id).addEventListener('input',weekInput)});
+
+/* ---------- trends ---------- */
+let range='week',anchor=monday(today());
+function periodOf(r,a){
+  if(r==='week'){const s=monday(a);return{s,e:addDays(s,6)}}
+  if(r==='month'){const s=new Date(a.getFullYear(),a.getMonth(),1);return{s,e:new Date(a.getFullYear(),a.getMonth()+1,0)}}
+  const s=new Date(a.getFullYear(),0,1);return{s,e:new Date(a.getFullYear(),11,31)}
+}
+function shift(r,a,n){
+  if(r==='week')return addDays(monday(a),7*n);
+  if(r==='month')return new Date(a.getFullYear(),a.getMonth()+n,1);
+  return new Date(a.getFullYear()+n,0,1);
+}
+function delta(cur,prev,goodUp,word){
+  if(cur==null||prev==null)return`<div class="d flat">No data last ${word}</div>`;
+  const x=cur-prev;if(Math.abs(x)<.05)return`<div class="d flat">Same as last ${word}</div>`;
+  return`<div class="d ${(goodUp?x>0:x<0)?'up':'down'}">${x>0?'▲':'▼'} ${Math.abs(x).toFixed(1)} vs last ${word}</div>`;
+}
+function series(r,s,e){
+  const t=today();
+  if(r==='week')return[...Array(7)].map((_,i)=>{const d=addDays(s,i),x=get(key(d));return{label:fmt(d,{weekday:'narrow'}),v:x?.v,s:x?.stress,hi:+d===+t}});
+  if(r==='month'){const n=e.getDate();return[...Array(n)].map((_,i)=>{const d=addDays(s,i),x=get(key(d)),w=inRange(addDays(d,-6),d),ok=w.length>=3&&+d<=+t;
+    return{label:(i===0||(i+1)%5===0)?String(i+1):'',v:x?.v,s:x?.stress,rv:ok?avg(w.map(q=>q.e.v)):undefined,rs:ok?avg(w.map(q=>q.e.stress)):undefined,hi:+d===+t}})}
+  const pts=[];let lastM=-1;
+  for(let d=monday(s);+d<=+e;d=addDays(d,7)){const mid=addDays(d,3);if(mid.getFullYear()!==s.getFullYear())continue;
+    const w=inRange(d,addDays(d,6)),m=mid.getMonth();
+    pts.push({label:m!==lastM?fmt(new Date(2000,m,1),{month:'narrow'}):'',v:w.length?avg(w.map(q=>q.e.v)):undefined,s:w.length?avg(w.map(q=>q.e.stress)):undefined,pw:chk('work',d)?.score,ph:chk('home',d)?.score,hi:+d===+monday(t)});lastM=m}
+  return pts;
+}
+function draw(svg,pts,o){
+  const W=svg.clientWidth||320,H=170,L=26,R=8,T=10,B=24,n=pts.length||1;
+  const x=i=>L+(W-L-R)*(i+.5)/n,y=v=>T+(H-T-B)*(o.max-v)/(o.max-o.min);
+  const r=n>12?3:5,line=cssv('--line')||'#ddd',card=cssv('--card')||'#fff';
+  let g='';
+  if(o.bands)for(const[a,b,c]of o.bands)g+=`<rect x="${L}" width="${W-L-R}" y="${y(b)}" height="${y(a)-y(b)}" fill="var(--${c})" opacity=".09"/>`;
+  for(const v of o.ticks)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${line}" ${v===0&&o.min<0?'stroke-width="2"':''}/><text x="${L-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".55">${v>0&&o.min<0?'+'+v:v}</text>`;
+  pts.forEach((c,i)=>{if(c.label)g+=`<text x="${x(i)}" y="${H-6}" font-size="12" text-anchor="middle" fill="currentColor" opacity="${c.hi?1:.6}" font-weight="${c.hi?800:600}">${esc(c.label)}</text>`});
+  const path=(f,col,dots,faint)=>{
+    let segs=[],s=[];
+    pts.forEach((c,i)=>{if(num(c[f]))s.push(x(i).toFixed(1)+','+y(c[f]).toFixed(1));else if(s.length){segs.push(s);s=[]}});
+    if(s.length)segs.push(s);
+    let h=faint?'':segs.map(p=>p.length>1?`<polyline points="${p.join(' ')}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`:'').join('');
+    if(dots||faint)h+=pts.map((c,i)=>num(c[f])?`<circle cx="${x(i)}" cy="${y(c[f])}" r="${faint?3:r}" fill="${o.dotCol?o.dotCol(c[f]):col}" ${faint?'opacity=".35"':`stroke="${card}" stroke-width="1.5"`}/>`:'').join('');
+    return h;
+  };
+  if(o.rf&&pts.some(c=>num(c[o.rf])))g+=path(o.f,o.col,false,true)+path(o.rf,o.col,false,false);
+  else g+=path(o.f,o.col,true,false);
+  if(o.f2)g+=path(o.f2,o.col2,true,false);
+  if(!pts.some(c=>num(c[o.f])||(o.f2&&num(c[o.f2]))))g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">${o.empty||'No check-ins in this period'}</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+let lastPts=[],lastP=[];
+function drawAll(){
+  draw($('chartM'),lastPts,{min:-2,max:2,ticks:[-2,-1,0,1,2],f:'v',rf:'rv',col:cssv('--good')});
+  draw($('chartS'),lastPts,{min:0,max:10,ticks:[0,5,10],f:'s',rf:'rs',col:cssv('--ink')||'#333',bands:[[0,3.5,'lo'],[3.5,6.5,'mid'],[6.5,10,'hi']],dotCol:v=>bc(sB(v))});
+  draw($('chartP'),lastP,{min:0,max:16,ticks:[0,4,8,12,16],bands:[[0,5.5,'lo'],[5.5,9.5,'mid'],[9.5,16,'hi']],f:'pw',col:cssv('--acc'),f2:'ph',col2:cssv('--calm'),empty:'No weekly checks in this period'});
+}
+function trigRow(o,f){
+  const v=f==='s'?o.ds:o.dv,pct=Math.min(100,Math.abs(v)/(f==='s'?4:1.5)*100);
+  return`<div class="tagrow"><span>${esc(o.t)}</span><div class="bar"><i style="width:${pct}%;background:${f==='s'?'var(--acc)':'var(--good)'}"></i></div><em>${sgn(v)} ${f==='s'?'stress':'mood'} · ${o.n} days</em></div>`;
+}
+function paintTrends(){
+  const {s,e}=periodOf(range,anchor),p=periodOf(range,shift(range,anchor,-1));
+  const word=range,t=today(),curS=periodOf(range,t).s;
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===range));
+  $('wLabel').textContent=+s===+curS?'This '+word:+s===+periodOf(range,shift(range,t,-1)).s?'Last '+word:
+    range==='week'?weekRange(s):range==='month'?fmt(s,{month:'long',year:'numeric'}):String(s.getFullYear());
+  $('nextW').disabled=+s>=+curS;
+  const cur=inRange(s,e),prev=inRange(p.s,p.e);
+  const cv=avg(cur.map(x=>x.e.v)),cs=avg(cur.map(x=>x.e.stress)),pv=avg(prev.map(x=>x.e.v)),ps=avg(prev.map(x=>x.e.stress));
+  const end=+e>+t?t:e,days=+end<+s?0:Math.round((end-s)/864e5)+1;
+  const inP=k=>[...wk.entries()].filter(([id,x])=>id.startsWith(k+':')&&+parse(x.week)>=+monday(s)&&+parse(x.week)<=+e).map(a=>a[1]).sort((a,b)=>a.week<b.week?-1:1);
+  const pW=inP('work'),pH=inP('home'),last=a=>a.length?a[a.length-1].score:'–';
+  $('wstats').innerHTML=(range==='week'?stressStory(s):'')+
+    `<div class="stat"><div class="k">Avg mood</div><div class="v" style="color:${cv==null?'var(--mute)':cv>=0?'var(--good)':'var(--bad)'}">${cv==null?'–':sgn(cv)}<small> of ±2</small></div>${delta(cv,pv,true,word)}</div>`+
+    `<div class="stat"><div class="k">Avg stress</div><div class="v" style="color:${bc(sB(cs))}">${cs==null?'–':cs.toFixed(1)}<small>/10</small></div>${delta(cs,ps,false,word)}</div>`+
+    `<div class="stat"><div class="k">Days logged</div><div class="v">${cur.length}<small>/${days}</small></div><div class="d flat">Missed days are fine</div></div>`+
+    `<div class="stat"><div class="k">Work · home stress</div><div class="v"><span style="color:${bc(pB(range==='week'?(pW.length?pW[pW.length-1].score:null):avg(pW.map(x=>x.score))))}">${range==='week'?last(pW):pW.length?avg(pW.map(x=>x.score)).toFixed(0):'–'}</span><small> · </small><span style="color:${bc(pB(range==='week'?(pH.length?pH[pH.length-1].score:null):avg(pH.map(x=>x.score))))}">${range==='week'?last(pH):pH.length?avg(pH.map(x=>x.score)).toFixed(0):'–'}</span><small>/16</small></div><div class="d flat">${range==='week'?'Weekly checks':'Average of weekly checks'}</div></div>`;
+  if(range==='week'){
+    const canDo=+s<=+monday(t)&&+s>=+addDays(monday(t),-14),tdw=(t.getDay()+6)%7,cur0=+s===+monday(t);
+    const card=k=>{const w=chk(k,s),avail=canDo;
+      return`<h2>${KIND[k].title} <small>${k==='work'?'Fridays':'Sundays'}</small></h2>${glance(k,s)}${reflHtml(k,w)}${avail?`<button class="link" data-open="${k}:${key(s)}">${w?'Edit':'Do it now'}</button>`:''}`};
+    const legacy=chk('pss',s);
+    $('digest').style.display='';$('homeCard').style.display='';
+    $('digest').innerHTML=card('work')+(legacy?`<div class="refl"><small>Combined weekly check (before the split)</small><b>${legacy.score}/16</b></div>`:'');
+    $('homeCard').innerHTML=card('home');
+  }else{
+    $('homeCard').style.display='none';
+    if(cur.length>=2){
+      const srt=cur.slice().sort((a,b)=>dayScore(b)-dayScore(a)),best=srt[0],worst=srt[srt.length-1];
+      const qs={};cur.forEach(x=>{const q=quad(x.e.v,x.e.en);if(q)qs[q]=(qs[q]||0)+1});
+      const top=Object.entries(qs).sort((a,b)=>b[1]-a[1])[0];
+      const dl=x=>fmt(x.d,{weekday:'short',month:'short',day:'numeric'})+(x.e.tags.length?' ('+x.e.tags.slice(0,3).join(', ')+')':'');
+      const wdS=avg(cur.filter(x=>(x.d.getDay()+6)%7<5).map(x=>x.e.stress)),weS=avg(cur.filter(x=>(x.d.getDay()+6)%7>=5).map(x=>x.e.stress));
+      const det=pH.filter(x=>num(x.detach));
+      const sl=srcLine(cur);
+      $('digest').style.display='';
+      $('digest').innerHTML=`<h2>In short</h2><ul class="sum"><li>Best day: <b>${esc(dl(best))}</b>. Hardest: <b>${esc(dl(worst))}</b>.</li><li>You felt <b>${Q[top[0]].name.toLowerCase()}</b> most often (${top[1]} of ${cur.length} days).</li>${wdS!=null&&weS!=null?`<li>Stress averaged <b>${wdS.toFixed(1)}</b> on weekdays and <b>${weS.toFixed(1)}</b> at weekends.</li>`:''}${sl?`<li>${sl}</li>`:''}${pW.length||pH.length?`<li>${pW.length} work-week and ${pH.length} weekend check${pH.length===1?'':'s'}${det.length?`; switching off from work averaged <b>${avg(det.map(x=>x.detach)).toFixed(1)}/5</b>`:''}.</li>`:''}</ul>`;
+    }else $('digest').style.display='none';
+  }
+  $('chartTitle').textContent=range==='week'?'Day by day':range==='month'?'Daily dots, 7-day average line':'Weekly averages';
+  lastPts=series(range,s,e);
+  if(range==='year')lastP=lastPts;
+  else{lastP=[];const from=range==='week'?addDays(monday(s),-49):monday(s);for(let d=from;+d<=+e;d=addDays(d,7))lastP.push({label:fmt(d,{month:'numeric',day:'numeric'}),pw:chk('work',d)?.score,ph:chk('home',d)?.score,hi:+d===+monday(t)})}
+  drawAll();
+  const hi=k=>[...wk.entries()].filter(([id])=>id.startsWith(k+':')).map(a=>a[1]).sort((a,b)=>a.week<b.week?-1:1).slice(-3).filter(x=>x.score>=12).length>=2;
+  $('pssNote').textContent=(range==='week'?'Last 8 weeks. ':'')+'Same four questions, framed on work on Fridays and on home life on Sundays, so the two lines can be compared week by week. Higher means more stress; there are no official cut-offs for this short version.'+(hi('work')||hi('home')?' Your recent scores are high: if this continues, talking to someone you trust or a professional can help.':'');
+  // weekend effect, one row per week
+  const wks=[];const wFrom=range==='week'?addDays(monday(s),-49):monday(s);
+  for(let d=wFrom;+d<=+e&&+d<=+t;d=addDays(d,7)){if(range==='year'&&addDays(d,3).getFullYear()!==s.getFullYear())continue;const x=weekendEffect(d);if(x)wks.push({d,...x})}
+  $('wkend').innerHTML=wks.length?wks.map(w=>{const pct=Math.min(100,Math.abs(w.ds)/5*100),col=w.ds<=0?'var(--good)':'var(--bad)';
+    return`<div class="we"><span>${fmt(w.d,{month:'short',day:'numeric'})}</span><div class="l">${w.ds<0?`<i style="width:${pct}%;background:${col}"></i>`:''}</div><div class="r">${w.ds>0?`<i style="width:${pct}%;background:${col}"></i>`:''}</div><em>${sgn(w.ds)}</em></div>`}).join(''):
+    '<p class="empty">Shows once a week has at least 2 weekday and 1 weekend check-in.</p>';
+  $('wkendNote').textContent=wks.length?`Weekend stress minus that week's weekday stress. Left and green means the weekend helped. Average: ${sgn(avg(wks.map(w=>w.ds)))} stress, ${sgn(avg(wks.map(w=>w.dv)))} mood.`:'';
+  // patterns: a week is too short on its own, so the week view uses the last 8 weeks
+  const sc=range==='week'?inRange(addDays(s,-49),e):cur,scope=range==='week'?'the last 8 weeks':'this '+word;
+  const dw=[...Array(7)].map((_,i)=>avg(sc.filter(x=>(x.d.getDay()+6)%7===i).map(x=>x.e.stress)));
+  const names=[...Array(7)].map((_,i)=>fmt(addDays(monday(t),i),{weekday:'short'}));
+  $('dow').innerHTML=dw.map((a,i)=>`<div><span>${a==null?'':a.toFixed(1)}</span><i style="height:${a==null?0:Math.max(2,a*8)}%;background:${bc(sB(a))}"></i>${names[i]}</div>`).join('');
+  const mx=dw.reduce((b,a,i)=>a!=null&&(b<0||a>dw[b])?i:b,-1);
+  $('dowNote').textContent=`Average stress for each weekday across ${scope}.`+(sc.length<14||mx<0?' It gets more reliable after a few weeks.':` ${names[mx]} tends to be your most stressful day.`);
+  const {out,need}=triggers(sc);
+  const up=out.filter(o=>o.ds>=.5).sort((a,b)=>b.ds-a.ds).slice(0,4),lift=out.filter(o=>o.dv>=.3).sort((a,b)=>b.dv-a.dv).slice(0,4);
+  $('wtags').innerHTML=!out.length?`<p class="empty">A pattern appears once a tag has at least 5 days with it and 5 without in ${scope}. That usually takes about three weeks of tagging.</p>`:
+    `<div class="trig"><h3>Higher stress on days tagged</h3>${up.length?up.map(o=>trigRow(o,'s')).join(''):'<p class="empty">Nothing stands out.</p>'}
+     <h3>Better mood on days tagged</h3>${lift.length?lift.map(o=>trigRow(o,'m')).join(''):'<p class="empty">Nothing stands out.</p>'}</div>
+     <p class="note">Each number compares days with the tag against days without it, across ${esc(scope)}. These are patterns, not causes.${need.length?' Not enough days yet for: '+esc(need.slice(0,5).join(', '))+'.':''}</p>`;
+  if(range==='year'){
+    $('notesTitle').textContent='Best and hardest days';
+    const srt=cur.slice().sort((a,b)=>dayScore(b)-dayScore(a));
+    const pick=cur.length>=6?[...srt.slice(0,3),...srt.slice(-3).reverse()]:srt;
+    $('wnotes').innerHTML=pick.length?pick.map(x=>entryRow(x.d,x.e)).join(''):'<p class="empty">No check-ins this year yet.</p>';
+  }else{
+    $('notesTitle').textContent='Notes';
+    const notes=cur.filter(x=>x.e.note||x.e.journal).reverse();
+    $('wnotes').innerHTML=notes.length?notes.map(x=>entryRow(x.d,x.e)).join(''):`<p class="empty">No notes this ${word}.</p>`;
+  }
+}
+const ro=new ResizeObserver(()=>{if(location.hash==='#trends'&&lastPts.length)drawAll()});ro.observe($('chartM'));
+$('prevW').onclick=()=>{anchor=shift(range,anchor,-1);paintTrends()};
+$('nextW').onclick=()=>{const nx=shift(range,anchor,1);if(+periodOf(range,nx).s<=+today()){anchor=nx;paintTrends()}};
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;range=b.dataset.r;anchor=today();paintTrends()});
+
+/* ---------- nudges ---------- */
+function paintNudges(){
+  if(!loaded||!raw.size){$('nudges').innerHTML='';return}
+  const t=today(),out=[];
+  const last14=inRange(addDays(t,-13),t);
+  let hs=0;for(let d=get(key(t))?t:addDays(t,-1);(get(key(d))?.stress??-1)>=7;d=addDays(d,-1))hs++;
+  if(hs>=3)out.push(['warn',`Stress has been 7 or more for ${hs} days`,'One small thing that may help: '+ACTIONS[(t.getDate()+hs)%ACTIONS.length]]);
+  const tq=get(key(t));
+  if(tq&&tq.checked&&tq.stress>=7&&tq.v<0&&hs<3)out.push(['warn','A tough day','If you have a few minutes, try "Write it out" below, or two minutes of slow breathing.']);
+  const hiK=k=>[...wk.entries()].filter(([id])=>id.startsWith(k+':')).map(a=>a[1]).sort((a,b)=>a.week<b.week?-1:1).slice(-3).filter(x=>x.score>=12).length>=2;
+  if(hiK('work')||hiK('home')||(last14.length>=10&&avg(last14.map(x=>x.e.stress))>=7))
+    out.push(['warn','A heavy stretch','Your stress has stayed high for two weeks or more. Talking to someone you trust or a professional can help. This tracker is not a diagnosis.']);
+  const tw=inRange(monday(t),t),pw=inRange(addDays(monday(t),-7),addDays(monday(t),-1));
+  if(tw.length>=3&&pw.length>=3){const dv=avg(tw.map(x=>x.e.v))-avg(pw.map(x=>x.e.v));
+    if(dv>=.5)out.push(['good','Mood is up this week',`About ${dv.toFixed(1)} points more pleasant than last week.`]);}
+  const {out:tr}=triggers(inRange(addDays(t,-55),t));
+  const lift=tr.filter(o=>o.dv>=.4).sort((a,b)=>b.dv-a.dv)[0];
+  if(lift&&out.length<3)out.push(['good',`${lift.t} days tend to feel better`,`Your mood is ${lift.dv.toFixed(1)} points more pleasant on them over the last 8 weeks. That's a pattern, not proof.`]);
+  $('nudges').innerHTML=out.slice(0,3).map(([c,h,b])=>`<div class="nudge ${c}"><b>${esc(h)}</b><span>${esc(b)}</span></div>`).join('');
+}
+
+/* ---------- history ---------- */
+function entryRow(d,e){
+  const q=quad(e.v,e.en);
+  const label=q?Q[q].name+(e.emo?' · '+e.emo:''):'';
+  const sub=[label,e.tags.join(' · '),e.moments.length?e.moments.length+' moment'+(e.moments.length>1?'s':''):''].filter(Boolean).join(' — ');
+  return`<button type="button" class="entry" data-k="${key(d)}"><div class="dt">${fmt(d,{weekday:'short'})}<small>${fmt(d,{month:'short',day:'numeric'})}</small></div><div class="nt">${e.note?esc(e.note):e.journal?'<small>Wrote it out</small>':'<small>No note</small>'}${sub?`<small>${esc(sub)}</small>`:''}</div><div class="pills"><span class="pill" style="background:var(${q?Q[q].col:'--line'})" title="Mood">${num(e.v)?sgn(e.v):'–'}</span><span class="pill" style="background:${bc(sB(e.stress))};color:#fff" title="Stress">${num(e.stress)?Math.round(e.stress):'–'}/10</span></div></button>`;
+}
+function paintHistory(){
+  const ks=[...raw.keys()].sort().reverse().filter(k=>get(k)).slice(0,60);
+  $('hist').innerHTML=ks.length?ks.map(k=>entryRow(parse(k),get(k))).join(''):'<p class="empty">'+(loaded?'No check-ins yet. Your first one takes 20 seconds.':'Loading…')+'</p>';
+  $('planNow').textContent=settings.plan?`${settings.plan}, I check in.`:'No plan set yet.';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.entry');if(!b)return;
+  day=parse(b.dataset.k);location.hash='today';setMode('day');
+});
+
+/* ---------- routing ---------- */
+function paintToday(){paintNudges();paintPlan();paintWeekCard()}
+function route(){
+  let v=location.hash.slice(1);if(!['today','trends','history'].includes(v))v='today';
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  paintHeader();
+  if(v==='trends')paintTrends();
+  if(v==='today')paintToday();
+  if(v==='history')paintHistory();
+  if(!(v==='today'&&open))window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+function banner(t){$('banner').textContent=t;$('banner').classList.toggle('on',!!t)}
+
+form=blank();paintTags();paintForm();route();
+
+const exportJSON=()=>JSON.stringify({app:'daily-check-in',version:1,exported:new Date().toISOString(),docs:Object.fromEntries(allDocs)});
+
+// ---- server storage (replaces claude.ai storage) ----
+async function api(path,opt={}){
+  const r=await fetch(path,{credentials:'same-origin',...opt,headers:{'Content-Type':'application/json'}});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&path!=='/api/login'){showLogin();throw Object.assign(new Error('signed out'),{status:401})}
+  if(!r.ok)throw Object.assign(new Error(j.error||'Request failed'),{status:r.status,data:j});
+  return j;
+}
+function makeColl(){
+  const cur=new Map();let listener=null;
+  async function pull(){
+    const {docs}=await api('/api/data');const ch=[];
+    for(const[id,d]of Object.entries(docs)){if(JSON.stringify(cur.get(id))!==JSON.stringify(d)){ch.push({type:cur.has(id)?'modified':'added',doc:{id,data:()=>d}});cur.set(id,d)}}
+    for(const id of[...cur.keys()])if(!(id in docs)){ch.push({type:'removed',doc:{id,data:()=>null}});cur.delete(id)}
+    listener&&listener({docChanges:()=>ch,metadata:{fromCache:false}});
+  }
+  return{pull,
+    doc:id=>({set:async body=>{await api('/api/data',{method:'POST',body:JSON.stringify({id,body})});cur.set(id,body);allDocs.set(id,body)}}),
+    onSnapshot(cb,err){listener=cb;pull().catch(e=>err&&err(e));
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull().catch(()=>{})})}};
+}
+
+// ---- sign in ----
+let setupMode=false;
+function showLogin(){$('login').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>$('lUser').focus(),50)}
+$('lform').onsubmit=async e=>{
+  e.preventDefault();
+  const user=$('lUser').value.trim(),password=$('lPw').value,setupCode=setupMode?$('lCode').value.trim():undefined;
+  if(!user||!password){$('lMsg').textContent='Enter your name and password.';return}
+  $('lBtn').disabled=true;$('lMsg').textContent='';
+  try{await api('/api/login',{method:'POST',body:JSON.stringify({user,password,setupCode})});location.reload()}
+  catch(err){
+    if(err.data&&err.data.setup){setupMode=true;$('lSetup').hidden=false;$('lPw').autocomplete='new-password';$('lBtn').textContent='Set password and sign in'}
+    $('lMsg').textContent=(err.data&&err.data.error)||(err.data&&err.data.setup?'First time here: enter the setup code.':'Couldn’t sign in. Check your connection and try again.');
+  }finally{$('lBtn').disabled=false}
+};
+$('signOut').onclick=async()=>{try{await api('/api/logout',{method:'POST'})}catch(e){}location.reload()};
+
+// ---- export / import ----
+$('expBtn').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportJSON()],{type:'application/json'}));
+  a.download='check-ins-'+uid+'-'+key(today())+'.json';document.body.appendChild(a);a.click();a.remove();
+  $('impMsg').textContent='Exported '+allDocs.size+' records.';
+};
+$('impOpen').onclick=()=>{const b=$('impBox');b.style.display=b.style.display==='none'?'block':'none'};
+$('impFileB').onclick=()=>$('impFile').click();
+$('impFile').onchange=async()=>{const f=$('impFile').files[0];if(f){$('impText').value=await f.text();$('impGo').click()}};
+$('impGo').onclick=async()=>{
+  let docs;
+  try{const j=JSON.parse($('impText').value);docs=j&&j.docs&&typeof j.docs==='object'?j.docs:null}catch(e){}
+  if(!docs){$('impMsg').textContent='That doesn’t look like exported check-in data.';return}
+  $('impGo').disabled=true;$('impMsg').textContent='Importing…';
+  try{
+    const r=await api('/api/data',{method:'POST',body:JSON.stringify({import:docs})});
+    $('impMsg').textContent=`Added ${r.added} record${r.added===1?'':'s'}`+(r.skipped?`, kept ${r.skipped} you already had here`:'')+'.';
+    $('impText').value='';await coll.pull();
+  }catch(e){if(e.status!==401)$('impMsg').textContent='Import failed: '+e.message}
+  finally{$('impGo').disabled=false}
+};
+
+(async()=>{
+  let me=null;
+  try{me=(await api('/api/me')).user}
+  catch(e){if(e.status!==401)banner('The tracker can’t reach its server right now. Try again in a moment.');loaded=true;paintHeader();return}
+  uid=me;db=true;coll=makeColl();
+  $('whoami').textContent='Signed in as '+me.charAt(0).toUpperCase()+me.slice(1)+'.';
+  const timer=setTimeout(()=>banner('Your saved check-ins can’t be reached yet. They’ll appear when the connection returns.'),10000);
+  coll.onSnapshot(snap=>{
+    for(const ch of snap.docChanges()){
+      const id=ch.doc.id,d=ch.type==='removed'?null:ch.doc.data();
+      if(d)allDocs.set(id,d);else allDocs.delete(id);
+      if(/^\d{4}-\d\d-\d\d$/.test(id)){if(d)raw.set(id,d);else raw.delete(id)}
+      else if(/^(pss|work|home)-\d{4}-\d\d-\d\d$/.test(id)){const[k,...r]=id.split('-'),w=k+':'+r.join('-');if(d&&num(d.score))wk.set(w,d);else wk.delete(w)}
+      else if(id==='settings')settings=d?{...d}:{};
+    }
+    if(!snap.metadata.fromCache){clearTimeout(timer);banner('');loaded=true}
+    if(!dirty)loadForm();else paintTags();
+    paintSave();
+    const v=location.hash.slice(1)||'today';
+    paintHeader();
+    if(v==='trends')paintTrends();
+    if(v==='today'&&!open)paintToday();
+    if(v==='history')paintHistory();
+  },err=>{clearTimeout(timer);loaded=true;banner('Your check-ins could not be loaded right now. Try reopening the page later.');paintHeader()});
+  paintSave();
+})();
+}
+</script>
+</body>
+</html>
