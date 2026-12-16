@@ -6,7 +6,7 @@
 // DELETE /api/voice?date=YYYY-MM-DD&id=ID                          -> { day }
 import { put, get, del } from '@vercel/blob';
 import crypto from 'node:crypto';
-import { currentUser, redis, noStore } from './_lib.js';
+import { currentUser, redis } from './_lib.js';
 
 const DATE = /^\d{4}-\d\d-\d\d$/;
 const ID = /^\d{4}-\d\d-\d\d-[a-f0-9]{16}$/;
@@ -16,16 +16,6 @@ const TYPES = /^audio\/(webm|mp4|ogg|aac|mpeg|x-m4a)\b/;
 
 const blobPath = (user, id) => `voice/${user}/${id}`;
 const blobReady = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
-
-async function readBody(req, limit) {
-  const chunks = []; let n = 0;
-  for await (const c of req) {
-    n += c.length;
-    if (n > limit) throw Object.assign(new Error('That recording is too long to save.'), { status: 413 });
-    chunks.push(c);
-  }
-  return Buffer.concat(chunks);
-}
 
 async function updateDay(user, date, fn) {
   const k = 'data:' + user;
@@ -39,55 +29,63 @@ async function updateDay(user, date, fn) {
   return day;
 }
 
-export default async function handler(req, res) {
-  noStore(res);
+// Web-standard handlers (Vercel's documented way to read a raw request body).
+const json = (o, status = 200) => new Response(JSON.stringify(o), {
+  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+});
+
+async function start(request) {
+  const user = await currentUser({ headers: { cookie: request.headers.get('cookie') || '' } });
+  if (!user) return { err: json({ error: 'Signed out' }, 401) };
+  if (!blobReady()) return { err: json({ error: 'Voice notes need a private Blob store connected in Vercel, then a redeploy.' }, 503) };
+  return { user, q: new URL(request.url).searchParams };
+}
+const fail = e => { console.error('voice:', e); return json({ error: e.message || 'Something went wrong' }, e.status || 500); };
+
+export async function GET(request) {
   try {
-    const user = await currentUser(req);
-    if (!user) return res.status(401).json({ error: 'Signed out' });
-    if (!blobReady()) return res.status(503).json({ error: 'Voice notes need a private Blob store connected in Vercel.' });
-    const q = new URL(req.url, 'http://x').searchParams;
+    const { user, q, err } = await start(request); if (err) return err;
+    const id = q.get('id') || '';
+    if (!ID.test(id)) return json({ error: 'Bad id' }, 400);
+    const r = await get(blobPath(user, id), { access: 'private' });
+    if (!r || r.statusCode !== 200) return json({ error: 'Not found' }, 404);
+    return new Response(r.stream, { headers: {
+      'Content-Type': r.blob.contentType || 'application/octet-stream',
+      'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store',
+    } });
+  } catch (e) { return fail(e); }
+}
 
-    if (req.method === 'GET') {
-      const id = q.get('id') || '';
-      if (!ID.test(id)) return res.status(400).json({ error: 'Bad id' });
-      const r = await get(blobPath(user, id), { access: 'private' });
-      if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'Not found' });
-      res.setHeader('Content-Type', r.blob.contentType || 'application/octet-stream');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      res.setHeader('Cache-Control', 'private, no-store');
-      const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
-      res.setHeader('Content-Length', buf.length);
-      return res.status(200).end(buf);
-    }
+export async function POST(request) {
+  try {
+    const { user, q, err } = await start(request); if (err) return err;
+    const date = q.get('date') || '';
+    if (!DATE.test(date)) return json({ error: 'Bad date' }, 400);
+    const type = String(request.headers.get('content-type') || '').toLowerCase();
+    if (!TYPES.test(type)) return json({ error: `That audio format (${type || 'unknown'}) isn’t supported.` }, 415);
+    const existing = JSON.parse((await redis('HGET', 'data:' + user, date)) || '{}');
+    if ((existing.voice || []).length >= MAX_NOTES) return json({ error: `Up to ${MAX_NOTES} voice notes a day.` }, 400);
 
-    if (req.method === 'POST') {
-      const date = q.get('date') || '';
-      if (!DATE.test(date)) return res.status(400).json({ error: 'Bad date' });
-      const type = String(req.headers['content-type'] || '').toLowerCase();
-      if (!TYPES.test(type)) return res.status(415).json({ error: 'That audio format isn’t supported.' });
-      const existing = JSON.parse((await redis('HGET', 'data:' + user, date)) || '{}');
-      if ((existing.voice || []).length >= MAX_NOTES) return res.status(400).json({ error: `Up to ${MAX_NOTES} voice notes a day.` });
+    const audio = Buffer.from(await request.arrayBuffer());
+    if (audio.length > MAX_BYTES) return json({ error: 'That recording is too long to save.' }, 413);
+    if (audio.length < 200) return json({ error: 'That recording is empty.' }, 400);
+    const id = date + '-' + crypto.randomBytes(8).toString('hex');
+    const ct = type.split(';')[0].trim();
+    await put(blobPath(user, id), audio, { access: 'private', contentType: ct, addRandomSuffix: false });
+    const dur = Math.max(0, Math.min(600, Math.round(Number(q.get('dur')) || 0)));
+    const note = { id, dur, type: ct, t: new Date().toISOString() };
+    const day = await updateDay(user, date, d => ({ ...d, voice: [...(d.voice || []), note] }));
+    return json({ note, day });
+  } catch (e) { return fail(e); }
+}
 
-      const audio = await readBody(req, MAX_BYTES);
-      if (audio.length < 200) return res.status(400).json({ error: 'That recording is empty.' });
-      const id = date + '-' + crypto.randomBytes(8).toString('hex');
-      await put(blobPath(user, id), audio, {
-        access: 'private', contentType: type.split(';')[0].trim(), addRandomSuffix: false,
-      });
-      const dur = Math.max(0, Math.min(600, Math.round(Number(q.get('dur')) || 0)));
-      const note = { id, dur, type: type.split(';')[0].trim(), t: new Date().toISOString() };
-      const day = await updateDay(user, date, d => ({ ...d, voice: [...(d.voice || []), note] }));
-      return res.status(200).json({ note, day });
-    }
-
-    if (req.method === 'DELETE') {
-      const date = q.get('date') || '', id = q.get('id') || '';
-      if (!DATE.test(date) || !ID.test(id) || !id.startsWith(date)) return res.status(400).json({ error: 'Bad request' });
-      await del(blobPath(user, id)).catch(() => {});
-      const day = await updateDay(user, date, d => ({ ...d, voice: (d.voice || []).filter(v => v.id !== id) }));
-      return res.status(200).json({ day });
-    }
-
-    res.status(405).end();
-  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+export async function DELETE(request) {
+  try {
+    const { user, q, err } = await start(request); if (err) return err;
+    const date = q.get('date') || '', id = q.get('id') || '';
+    if (!DATE.test(date) || !ID.test(id) || !id.startsWith(date)) return json({ error: 'Bad request' }, 400);
+    await del(blobPath(user, id)).catch(() => {});
+    const day = await updateDay(user, date, d => ({ ...d, voice: (d.voice || []).filter(v => v.id !== id) }));
+    return json({ day });
+  } catch (e) { return fail(e); }
 }
