@@ -3,7 +3,7 @@
 The same tracker as the claude.ai artifact, with its own sign-in and storage.
 
 - `public/index.html` is the app (unchanged design and features).
-- `api/` holds four small serverless functions: `login`, `logout`, `me`, `data`. No npm packages are needed.
+- `api/` holds small serverless functions: `login`, `logout`, `me`, `data`, and `voice` for voice notes. The only npm package is `@vercel/blob`, which Vercel installs on deploy.
 - Data lives in Upstash Redis (added from the Vercel Marketplace, free tier). Each person's check-ins are stored under their own key, and the server only ever returns the signed-in person's own records.
 
 ## Deploy
@@ -12,6 +12,8 @@ The same tracker as the claude.ai artifact, with its own sign-in and storage.
 2. In the project, open **Storage** → **Create Database** → **Upstash for Redis** (free), and connect it to the project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
 3. In **Settings → Environment Variables**, add `SETUP_CODE`: any phrase you choose. It is only needed the first time each person signs in.
 4. Redeploy (Deployments → … → Redeploy) so the new settings take effect.
+
+5. For voice notes: **Storage** → **Create Database** → **Blob**, set access to **Private**, and connect it to this project (all environments). Then redeploy. Without it, everything else works and recording shows a message that voice notes aren't set up.
 
 Optional: `TRACKER_USERS` (default `shubha,bala`) sets which names can sign in.
 
@@ -24,3 +26,11 @@ To reset a forgotten password, delete the key `pw:<name>` in the Upstash console
 ## Moving old entries
 
 In the old claude.ai tracker, open History → **Copy my data**. In the new app, open History → **Import**, paste, and tap Import. Entries already in the new app are never overwritten.
+
+## Voice notes
+
+On the check-in screen, under "What's driving this?", tap **Record**, talk (up to 3 minutes), and tap **Stop and save**. The note is saved straight away to that day, even before you tap Save check-in. Tap ▶ to play it, or Delete (tap twice) to remove it.
+
+Audio is stored in the private Blob store at `voice/<name>/<id>`. It is only served through `/api/voice`, which checks the sign-in and only reads from the signed-in person's own folder, so nobody else can play your notes. Export includes the list of notes but not the audio itself.
+
+Recording works in current Safari (iPhone) and Chrome (Android and desktop). The browser asks for microphone access the first time.
