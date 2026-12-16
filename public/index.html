@@ -177,6 +177,22 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 .login label .txt{margin-top:6px;display:block}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.vrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.vrow:first-child{border-top:0}
+.vrow .vt{flex:1;display:flex;flex-direction:column}
+.vrow .vt small{color:var(--mute);font-size:13px}
+.vrow audio{width:100%;height:40px;margin-top:4px}
+.vbtn{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:transparent;font-weight:800;display:flex;align-items:center;justify-content:center}
+.vbtn.del{color:var(--mute);border-color:transparent;width:auto;border-radius:10px;padding:0 10px;font-size:14px}
+.vbtn.del.sure{color:var(--bad);border-color:var(--bad)}
+.recrow{display:flex;align-items:center;gap:12px;margin-top:8px}
+.recbtn{display:inline-flex;align-items:center;gap:8px}
+.recbtn i{width:12px;height:12px;border-radius:50%;background:var(--bad);display:block}
+.recbtn.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.recbtn.on i{border-radius:2px;background:#fff}
+.rectime{font-weight:800;font-variant-numeric:tabular-nums}
+.rectime.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:1px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -256,6 +272,11 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
       <p class="hint" style="margin-top:0">A few minutes of writing about a stressful day can help. Finish with: what would you tell a colleague in this situation?</p>
       <textarea id="journal" maxlength="4000" style="min-height:140px" placeholder="What happened, how it felt, and what you'd tell a colleague"></textarea>
     </details>
+    <h2 style="margin-top:16px">Voice note <small>optional</small></h2>
+    <p class="hint">Say it instead of typing it. Up to 3 minutes, saved as soon as you stop. Only you can play it.</p>
+    <div id="vList"></div>
+    <div class="recrow"><button type="button" class="btn ghost recbtn" id="recBtn"><i></i><span>Record</span></button><span class="rectime" id="recTime"></span><button type="button" class="link" id="recCancel" hidden>Cancel</button></div>
+    <p class="note" id="vMsg" role="status"></p>
   </div>
   <button class="save" id="save" disabled>Save check-in</button>
   <p class="status" id="status"></p>
@@ -415,7 +436,7 @@ function norm(x){
   const checked=num(v)&&num(stress);
   if(!checked&&!m.length)return null;
   return{v:checked?v:avg(m.map(q=>q.v)),en:checked?en:avg(m.map(q=>q.en)),stress:checked?stress:avg(m.map(q=>q.stress)),
-    emo:x.emo||'',src:x.src||'',tags:x.tags||[],note:x.note||'',journal:x.journal||'',moments:m,checked};
+    emo:x.emo||'',src:x.src||'',tags:x.tags||[],note:x.note||'',journal:x.journal||'',voice:x.voice||[],moments:m,checked};
 }
 const get=k=>norm(raw.get(k));
 
@@ -492,7 +513,7 @@ function loadForm(){
   if(mode==='day'&&n&&n.checked)form={v:Math.round(n.v),en:num(n.en)?Math.round(n.en):0,emo:n.emo,stress:Math.round(n.stress),src:n.src,tags:[...n.tags],note:n.note,journal:n.journal};
   else if(mode==='day'&&x){form.tags=[...(x.tags||[])];form.note=x.note||'';form.journal=x.journal||''}
   dirty=false;$('note').value=form.note;$('journal').value=form.journal;$('jDet').open=!!form.journal;
-  paintTags();paintForm();
+  paintTags();paintForm();paintVoice();
 }
 function setMode(m){
   mode=m;
@@ -519,7 +540,7 @@ $('save').onclick=async()=>{
     m.push({t:now,v:form.v,en:form.en,emo:form.emo,stress:form.stress,src:form.src});
     body={...prev,date:k,moments:m,ver:prev.ver||(num(prev.mood)?1:2),updatedAt:now,createdAt:prev.createdAt||now};
   }else{
-    body={date:k,ver:2,v:form.v,en:form.en,emo:form.emo,stress:form.stress,src:form.src,tags:form.tags.slice(0,20),note:form.note.trim().slice(0,300),journal:form.journal.trim().slice(0,4000),moments:prev.moments||[],updatedAt:now,createdAt:prev.createdAt||now};
+    body={date:k,ver:2,v:form.v,en:form.en,emo:form.emo,stress:form.stress,src:form.src,tags:form.tags.slice(0,20),note:form.note.trim().slice(0,300),journal:form.journal.trim().slice(0,4000),moments:prev.moments||[],voice:prev.voice||[],updatedAt:now,createdAt:prev.createdAt||now};
   }
   try{
     await coll.doc(k).set(body);
@@ -532,6 +553,84 @@ $('save').onclick=async()=>{
   }
   saving=false;paintSave();paintHeader();
 };
+
+/* ---------- voice notes ---------- */
+const VMAX=180,vUrls=new Map();
+let rec=null;
+const mmss=s=>Math.floor(s/60)+':'+pad(Math.floor(s%60));
+function paintVoice(){
+  const vs=(raw.get(key(day))||{}).voice||[];
+  $('vList').innerHTML=vs.map(v=>`<div class="vrow" data-id="${esc(v.id)}"><button type="button" class="vbtn" data-a="play" aria-label="Play voice note">▶</button><div class="vt">Voice note<small>${v.dur?mmss(v.dur)+' · ':''}${esc(new Date(v.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></div><button type="button" class="vbtn del" data-a="del">Delete</button></div>`).join('');
+  const busy=!!rec;
+  $('recBtn').classList.toggle('on',busy);$('recBtn').querySelector('span').textContent=busy?'Stop and save':'Record';
+  $('recBtn').disabled=!db||(!busy&&vs.length>=10);
+  $('recCancel').hidden=!busy;
+}
+function setDay(k,d){raw.set(k,d);allDocs.set(k,d)}
+$('vList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const row=b.closest('.vrow'),id=row.dataset.id,k=id.slice(0,10);
+  if(b.dataset.a==='play'){
+    b.disabled=true;b.textContent='…';
+    try{
+      let u=vUrls.get(id);
+      if(!u){const r=await fetch('/api/voice?id='+encodeURIComponent(id),{credentials:'same-origin'});
+        if(r.status===401){showLogin();return}
+        if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Could not load');
+        u=URL.createObjectURL(await r.blob());vUrls.set(id,u)}
+      const a=document.createElement('audio');a.controls=true;a.src=u;a.preload='auto';
+      row.querySelector('.vt').appendChild(a);b.remove();a.play().catch(()=>{});
+    }catch(err){b.disabled=false;b.textContent='▶';$('vMsg').textContent='Couldn’t play that note: '+err.message}
+  }else if(b.dataset.a==='del'){
+    if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to delete';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='Delete'}},4000);return}
+    b.disabled=true;
+    try{const {day:d}=await api('/api/voice?date='+k+'&id='+encodeURIComponent(id),{method:'DELETE'});setDay(k,d);vUrls.delete(id);$('vMsg').textContent='Voice note deleted.'}
+    catch(err){if(err.status!==401)$('vMsg').textContent='Couldn’t delete: '+err.message}
+    paintVoice();paintHistory();
+  }
+});
+function pickType(){
+  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return'';
+  return['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+}
+async function startRec(){
+  $('vMsg').textContent='';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){$('vMsg').textContent='This browser can’t record audio. Try Safari or Chrome.';return}
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(err){$('vMsg').textContent=err&&err.name==='NotAllowedError'?'Microphone access is off. Allow it for this site in your browser settings, then try again.':'Couldn’t start the microphone.';return}
+  const type=pickType();
+  let mr;try{mr=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}
+  catch(e){mr=new MediaRecorder(stream)}
+  rec={mr,stream,chunks:[],k:key(day),t0:Date.now(),cancel:false};
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)rec.chunks.push(e.data)};
+  mr.onstop=()=>finishRec(rec);
+  mr.start();
+  const tick=()=>{if(!rec)return;const s=(Date.now()-rec.t0)/1000;$('recTime').textContent=mmss(s)+' / '+mmss(VMAX);if(s>=VMAX)stopRec();};
+  rec.timer=setInterval(tick,250);tick();$('recTime').classList.add('on');
+  paintVoice();
+}
+function stopRec(cancel){if(!rec||rec.mr.state==='inactive')return;rec.cancel=!!cancel;clearInterval(rec.timer);rec.mr.stop()}
+async function finishRec(r){
+  r.stream.getTracks().forEach(t=>t.stop());
+  const dur=Math.round((Date.now()-r.t0)/1000);
+  rec=null;$('recTime').textContent='';$('recTime').classList.remove('on');paintVoice();
+  if(r.cancel){$('vMsg').textContent='Recording discarded.';return}
+  const blob=new Blob(r.chunks,{type:(r.mr.mimeType||r.chunks[0]?.type||'audio/mp4')});
+  if(dur<1||blob.size<200){$('vMsg').textContent='That was too short to save.';return}
+  $('vMsg').textContent='Saving voice note…';$('recBtn').disabled=true;
+  try{
+    const res=await fetch('/api/voice?date='+r.k+'&dur='+dur,{method:'POST',credentials:'same-origin',headers:{'Content-Type':blob.type},body:blob});
+    const j=await res.json().catch(()=>({}));
+    if(res.status===401){showLogin();return}
+    if(!res.ok)throw new Error(j.error||'Request failed');
+    setDay(r.k,j.day);
+    $('vMsg').textContent='Voice note saved.';
+  }catch(err){$('vMsg').textContent='Couldn’t save the voice note: '+err.message}
+  paintVoice();
+}
+$('recBtn').onclick=()=>rec?stopRec():startRec();
+$('recCancel').onclick=()=>stopRec(true);
 
 /* ---------- header ---------- */
 function paintHeader(){
@@ -966,8 +1065,8 @@ function paintNudges(){
 function entryRow(d,e){
   const q=quad(e.v,e.en);
   const label=q?Q[q].name+(e.emo?' · '+e.emo:''):'';
-  const sub=[label,e.tags.join(' · '),e.moments.length?e.moments.length+' moment'+(e.moments.length>1?'s':''):''].filter(Boolean).join(' — ');
-  return`<button type="button" class="entry" data-k="${key(d)}"><div class="dt">${fmt(d,{weekday:'short'})}<small>${fmt(d,{month:'short',day:'numeric'})}</small></div><div class="nt">${e.note?esc(e.note):e.journal?'<small>Wrote it out</small>':'<small>No note</small>'}${sub?`<small>${esc(sub)}</small>`:''}</div><div class="pills"><span class="pill" style="background:var(${q?Q[q].col:'--line'})" title="Mood">${num(e.v)?sgn(e.v):'–'}</span><span class="pill" style="background:${bc(sB(e.stress))};color:#fff" title="Stress">${num(e.stress)?Math.round(e.stress):'–'}/10</span></div></button>`;
+  const sub=[label,e.tags.join(' · '),e.moments.length?e.moments.length+' moment'+(e.moments.length>1?'s':''):'',e.voice.length?e.voice.length+' voice note'+(e.voice.length>1?'s':''):''].filter(Boolean).join(' — ');
+  return`<button type="button" class="entry" data-k="${key(d)}"><div class="dt">${fmt(d,{weekday:'short'})}<small>${fmt(d,{month:'short',day:'numeric'})}</small></div><div class="nt">${e.note?esc(e.note):e.journal?'<small>Wrote it out</small>':e.voice.length?'<small>Voice note</small>':'<small>No note</small>'}${sub?`<small>${esc(sub)}</small>`:''}</div><div class="pills"><span class="pill" style="background:var(${q?Q[q].col:'--line'})" title="Mood">${num(e.v)?sgn(e.v):'–'}</span><span class="pill" style="background:${bc(sB(e.stress))};color:#fff" title="Stress">${num(e.stress)?Math.round(e.stress):'–'}/10</span></div></button>`;
 }
 function paintHistory(){
   const ks=[...raw.keys()].sort().reverse().filter(k=>get(k)).slice(0,60);
