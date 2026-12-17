@@ -34,3 +34,15 @@ On the check-in screen, under "What's driving this?", tap **Record**, talk (up t
 Audio is stored in the private Blob store at `voice/<name>/<id>`. It is only served through `/api/voice`, which checks the sign-in and only reads from the signed-in person's own folder, so nobody else can play your notes. Export includes the list of notes but not the audio itself.
 
 Recording works in current Safari (iPhone) and Chrome (Android and desktop). The browser asks for microphone access the first time.
+
+## iPhone app (Home Screen)
+
+The tracker installs on an iPhone as a full-screen app, with no App Store needed:
+
+1. Open the tracker's address in **Safari**.
+2. Tap the **Share** button (square with an arrow), scroll down, and tap **Add to Home Screen**, then **Add**.
+3. Open it from the new **Check-in** icon and sign in once. (The Home Screen app keeps its own sign-in, separate from Safari.)
+
+It opens without the Safari bars, fits around the notch and home bar, and voice notes work the same way. iPhone users who haven't installed it see a one-time tip on the check-in screen.
+
+Files: `public/manifest.webmanifest` (name, icon, colours), `public/icons/` (app icons), and `public/sw.js`, a small service worker that keeps the app's page so it opens instantly. It never stores check-ins, sign-in or voice notes; those always come from the server.
