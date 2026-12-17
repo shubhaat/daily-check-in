@@ -279,6 +279,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
     <p class="note" id="vMsg" role="status"></p>
   </div>
   <button class="save" id="save" disabled>Save check-in</button>
+  <p class="note" id="saveHint" role="status"></p>
   <p class="status" id="status"></p>
   </div>
 </section>
@@ -506,6 +507,8 @@ function paintSave(){
   const ex=mode==='day'&&get(key(day))?.checked;
   $('save').disabled=!ok||(!dirty&&ex);
   $('save').textContent=saving?'Saving…':mode==='now'?'Save this moment':ex?(dirty?'Update check-in':'Saved'):'Save check-in';
+  const need=[form.v==null&&'how you feel',form.stress==null&&'your stress level'].filter(Boolean);
+  $('saveHint').textContent=db&&uid&&!saving&&need.length?'To save, pick '+need.join(' and ')+' above.':'';
 }
 function loadForm(){
   const x=raw.get(key(day)),n=get(key(day));
@@ -619,15 +622,17 @@ async function finishRec(r){
   const blob=new Blob(r.chunks,{type:(r.mr.mimeType||r.chunks[0]?.type||'audio/mp4')});
   if(dur<1||blob.size<200){$('vMsg').textContent='That was too short to save.';return}
   $('vMsg').textContent='Saving voice note…';$('recBtn').disabled=true;
+  // Never leave this hanging: give up after a minute and say so. The check-in itself saves separately.
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
   try{
-    const res=await fetch('/api/voice?date='+r.k+'&dur='+dur,{method:'POST',credentials:'same-origin',headers:{'Content-Type':blob.type},body:blob});
+    const res=await fetch('/api/voice?date='+r.k+'&dur='+dur,{method:'POST',credentials:'same-origin',headers:{'Content-Type':blob.type},body:blob,signal:ac.signal});
     const j=await res.json().catch(()=>({}));
-    if(res.status===401){showLogin();return}
-    if(!res.ok)throw new Error(j.error||'Request failed');
+    if(res.status===401){$('vMsg').textContent='You were signed out, so the voice note wasn’t saved. Sign in and record it again.';showLogin();return}
+    if(!res.ok)throw new Error(j.error||'Request failed ('+res.status+')');
     setDay(r.k,j.day);
     $('vMsg').textContent='Voice note saved.';
-  }catch(err){$('vMsg').textContent='Couldn’t save the voice note: '+err.message}
-  paintVoice();
+  }catch(err){$('vMsg').textContent=err&&err.name==='AbortError'?'Couldn’t save the voice note: the server didn’t answer in time. Your check-in can still be saved.':'Couldn’t save the voice note: '+err.message}
+  finally{clearTimeout(tm);paintVoice()}
 }
 $('recBtn').onclick=()=>rec?stopRec():startRec();
 $('recCancel').onclick=()=>stopRec(true);

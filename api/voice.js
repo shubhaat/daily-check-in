@@ -13,6 +13,12 @@ const ID = /^\d{4}-\d\d-\d\d-[a-f0-9]{16}$/;
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel functions accept request bodies up to 4.5 MB
 const MAX_NOTES = 10;              // per day
 const TYPES = /^audio\/(webm|mp4|ogg|aac|mpeg|x-m4a)\b/;
+const BLOB_MS = 25000;             // the Blob SDK retries failures for many minutes; give up long before that
+const BODY_MS = 20000;
+
+// Reject with a plain message if a step takes too long, so the app never waits forever.
+const within = (ms, p, what) => Promise.race([p, new Promise((_, no) =>
+  setTimeout(() => no(Object.assign(new Error(what + ' took too long. Please try again.'), { status: 504 })), ms))]);
 
 const blobPath = (user, id) => `voice/${user}/${id}`;
 const blobReady = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
@@ -40,14 +46,18 @@ async function start(request) {
   if (!blobReady()) return { err: json({ error: 'Voice notes need a private Blob store connected in Vercel, then a redeploy.' }, 503) };
   return { user, q: new URL(request.url).searchParams };
 }
-const fail = e => { console.error('voice:', e); return json({ error: e.message || 'Something went wrong' }, e.status || 500); };
+const fail = e => {
+  console.error('voice:', e);
+  const msg = e && e.name === 'BlobRequestAbortedError' ? 'Storing the recording took too long. Please try again.' : (e && e.message) || 'Something went wrong';
+  return json({ error: msg }, (e && e.status) || 500);
+};
 
 export async function GET(request) {
   try {
     const { user, q, err } = await start(request); if (err) return err;
     const id = q.get('id') || '';
     if (!ID.test(id)) return json({ error: 'Bad id' }, 400);
-    const r = await get(blobPath(user, id), { access: 'private' });
+    const r = await within(BLOB_MS, get(blobPath(user, id), { access: 'private', abortSignal: AbortSignal.timeout(BLOB_MS) }), 'Loading the recording');
     if (!r || r.statusCode !== 200) return json({ error: 'Not found' }, 404);
     return new Response(r.stream, { headers: {
       'Content-Type': r.blob.contentType || 'application/octet-stream',
@@ -66,12 +76,16 @@ export async function POST(request) {
     const existing = JSON.parse((await redis('HGET', 'data:' + user, date)) || '{}');
     if ((existing.voice || []).length >= MAX_NOTES) return json({ error: `Up to ${MAX_NOTES} voice notes a day.` }, 400);
 
-    const audio = Buffer.from(await request.arrayBuffer());
+    const audio = Buffer.from(await within(BODY_MS, request.arrayBuffer(), 'Receiving the recording'));
     if (audio.length > MAX_BYTES) return json({ error: 'That recording is too long to save.' }, 413);
     if (audio.length < 200) return json({ error: 'That recording is empty.' }, 400);
     const id = date + '-' + crypto.randomBytes(8).toString('hex');
     const ct = type.split(';')[0].trim();
-    await put(blobPath(user, id), audio, { access: 'private', contentType: ct, addRandomSuffix: false });
+    const t0 = Date.now();
+    await within(BLOB_MS, put(blobPath(user, id), audio,
+      { access: 'private', contentType: ct, addRandomSuffix: false, abortSignal: AbortSignal.timeout(BLOB_MS) }),
+      'Storing the recording');
+    console.log('voice: stored', audio.length, 'bytes in', Date.now() - t0, 'ms');
     const dur = Math.max(0, Math.min(600, Math.round(Number(q.get('dur')) || 0)));
     const note = { id, dur, type: ct, t: new Date().toISOString() };
     const day = await updateDay(user, date, d => ({ ...d, voice: [...(d.voice || []), note] }));

@@ -31,7 +31,15 @@ export default async function handler(req, res) {
       return res.status(200).json({ added, skipped: entries.length - added, ignored: Object.keys(b.import).length - entries.length });
     }
     if (!valid(String(b.id), b.body)) return res.status(400).json({ error: 'Bad record' });
-    await redis('HSET', k, b.id, JSON.stringify(b.body));
+    const body = { ...b.body };
+    // Voice notes are added and removed only by /api/voice, so a check-in saved from a page that
+    // hasn't seen the latest note can't drop it: always keep the list that's stored.
+    if (/^\d{4}-\d\d-\d\d$/.test(b.id)) {
+      let cur = null;
+      try { cur = JSON.parse((await redis('HGET', k, b.id)) || 'null'); } catch {}
+      if (cur && Array.isArray(cur.voice)) body.voice = cur.voice; else delete body.voice;
+    }
+    await redis('HSET', k, b.id, JSON.stringify(body));
     res.status(200).json({ ok: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 }
