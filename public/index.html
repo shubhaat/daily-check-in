@@ -2,11 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Daily check-in</title>
 <meta name="theme-color" content="#1b2440">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Check-in">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -16,12 +21,14 @@
 --lo:#2fae7a;--mid:#e9a23b;--hi:#d9534f;--qT:#f08a5d;--qD:#7d8bb5;--qC:#5cbf9a;--qE:#f2c14e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+/* Home-screen app: keep the iPhone status bar area dark so the clock stays readable while scrolling */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--band);z-index:30;pointer-events:none}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-header{background:var(--band);color:var(--bandInk);padding:20px 16px 56px}
+header{background:var(--band);color:var(--bandInk);padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 56px max(16px,env(safe-area-inset-left))}
 .wrap{max-width:640px;margin:0 auto}
 header h1{font-size:34px;line-height:1.05;margin:4px 0 6px;font-weight:800;letter-spacing:-.5px}
 header p{margin:0;color:#b9c1d6;font-size:15px}
@@ -30,7 +37,7 @@ header p{margin:0;color:#b9c1d6;font-size:15px}
 .datenav button:disabled{opacity:.35;cursor:default}
 .datenav span{font-weight:600}
 .datenav .soft{background:var(--bg);color:var(--ink)}
-main{padding:0 16px;margin-top:-40px}
+main{padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));margin-top:-40px}
 .card{background:var(--card);border-radius:18px;padding:18px 16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(10,20,40,.06),0 6px 20px rgba(10,20,40,.06)}
 h2{font-size:17px;margin:0 0 10px;font-weight:700}
 h2 small{font-weight:500;color:var(--mute);font-size:14px;margin-left:6px}
@@ -171,7 +178,11 @@ nav a[aria-current=page]{color:var(--acc)}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .sci p{font-size:14.5px;margin:0 0 10px}
 .sci a{color:var(--acc);overflow-wrap:anywhere}
-.login{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding-bottom:40px}
+.login{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.tip{display:flex;gap:10px;align-items:flex-start}.tip[hidden]{display:none}
+.tip p{margin:0;font-size:14.5px;flex:1}
+.tip svg{width:18px;height:18px;vertical-align:-3px}
+.tip .x{flex:none;background:none;border:0;color:var(--mute);font-size:22px;line-height:1;width:44px;height:44px;margin:-10px -10px -10px 0}
 .login[hidden]{display:none}
 .login label{display:block;font-weight:700;font-size:14px;margin:0 0 12px}
 .login label .txt{margin-top:6px;display:block}
@@ -231,6 +242,10 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <div class="banner" id="banner"></div>
 
 <section class="view" id="v-today">
+  <div class="card tip" id="installTip" hidden>
+    <p><b>Put this on your Home Screen.</b> Tap Share <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="Share icon"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke-linecap="round" stroke-linejoin="round"/></svg>, then <b>Add to Home Screen</b>. It opens full screen like an app.</p>
+    <button class="x" id="installX" aria-label="Dismiss">×</button>
+  </div>
   <div id="nudges"></div>
   <div id="planCard"></div>
   <div id="weekCard"></div>
@@ -1189,6 +1204,17 @@ $('impGo').onclick=async()=>{
   paintSave();
 })();
 }
+
+// ---- home-screen app ----
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+(()=>{
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  let seen=false;try{seen=localStorage.getItem('installTip')==='x'}catch(e){}
+  const tip=document.getElementById('installTip');
+  if(ios&&!standalone&&!seen)tip.hidden=false;
+  document.getElementById('installX').onclick=()=>{tip.hidden=true;try{localStorage.setItem('installTip','x')}catch(e){}};
+})();
 </script>
 </body>
 </html>
